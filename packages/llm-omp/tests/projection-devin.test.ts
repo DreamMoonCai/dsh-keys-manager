@@ -265,17 +265,17 @@ describe('projectDevinRequest', () => {
     ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
   })
 
-  it('refuses a system message that follows a non-system message', () => {
-    expect(() =>
-      projectDevinRequest(
-        SWE,
-        request([
-          createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
-          createSystemMessage('late instructions'),
-        ]),
-        't',
-      ),
-    ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
+  it('folds a system message that follows a non-system message into the prefix', () => {
+    const projected = projectDevinRequest(
+      SWE,
+      request([
+        createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
+        createSystemMessage('late instructions'),
+      ]),
+      't',
+    )
+    expect(projected.context.systemPrompt).toContain('late instructions')
+    expect(projected.context.messages).toHaveLength(1)
   })
 
   it('refuses a historical tool call whose arguments are not a JSON object', () => {

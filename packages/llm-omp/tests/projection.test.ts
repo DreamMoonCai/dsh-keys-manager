@@ -598,19 +598,20 @@ describe('projectRequest', () => {
     )
   })
 
-  it('refuses a system message that follows a non-system message', () => {
-    // The transport carries system text only as a prompt prefix, so a later
-    // system message can only be sent by reordering the conversation.
-    expect(() =>
-      projectRequest(
-        SONNET,
-        request([
-          createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
-          createSystemMessage('late instructions'),
-        ]),
-        't',
-      ),
-    ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
+  it('folds a system message that follows a non-system message into the prefix', () => {
+    // The transport carries system text only as a prompt prefix. DSH emits a
+    // system message when the persona changes mid-session, so the late text
+    // joins the prefix instead of failing the step.
+    const projected = projectRequest(
+      SONNET,
+      request([
+        createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
+        createSystemMessage('late instructions'),
+      ]),
+      't',
+    )
+    expect(projected.context.systemPrompt).toContain('late instructions')
+    expect(projected.context.messages).toHaveLength(1)
   })
 })
 

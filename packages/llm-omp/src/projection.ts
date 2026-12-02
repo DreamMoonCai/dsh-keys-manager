@@ -356,6 +356,7 @@ export function projectRequest(
   row: CursorModelRow,
   options: GenerateOptions<string>,
   accessToken?: string,
+  sessionState?: Map<string, unknown>,
 ): ProjectedRequest {
   const wireModelId = resolveWireModelId(row, options.reasoningEffort)
   const context = projectContext(CURSOR_PROFILE, options)
@@ -374,6 +375,11 @@ export function projectRequest(
       // it hands the call to DSH and answers the frame with the handoff result.
       ...(context.tools !== undefined ? { externalToolExecutor: true } : {}),
       headers: attributionHeaders(),
+      // The relay parks a held MCP call in this map and resumes it on the next
+      // step, so it has to outlive one request. A fresh map per call made every
+      // tool step start a new Run and the parked one was lost, which surfaced as
+      // a provider error on the step after the first tool result.
+      ...(sessionState === undefined ? {} : { providerSessionState: sessionState }),
     },
   }
 }
@@ -897,17 +903,16 @@ function projectContext(profile: RouteProfile, options: GenerateOptions<string>)
   // needs the declaration's name, so the assistant turn that issued the call
   // supplies it while history is projected in order.
   const toolNames = new Map<string, string>()
-  // The transport carries system text only as a prefix (`systemPrompt`), so a
-  // system message is accepted while the conversation has not started yet;
-  // anything later would have to be moved ahead of user turns to be sent.
-  let leading = true
+  // The transport carries system text only as a prefix (`systemPrompt`), and DSH
+  // emits a system message whenever the persona or a prompt section changes
+  // mid-session. `options.system` already carries the current full prompt, so a
+  // late system message adds its replacement notice on top of that prefix
+  // instead of failing the step: refusing it dropped a usable turn.
   for (const message of options.messages) {
     if (message.role === 'system') {
-      if (!leading) throw misplacedSystem(profile)
       systemPrompt.push(...systemText(message.content, profile))
       continue
     }
-    leading = false
     if (message.role === 'user' || message.role === 'developer') {
       const content = plainContent(message.content, message.role, profile)
       // A developer message that carried only tool updates projects to no wire
@@ -1005,21 +1010,6 @@ function resolveWireModelId(row: CursorModelRow, effort: string | undefined): st
   )
 }
 
-/**
- * Refuse a system message that appears after a non-system message.
- *
- * The transport accepts system text only as a `systemPrompt` prefix, so sending
- * a mid-history system message would mean moving it ahead of every user turn —
- * a silent reorder of the conversation the seam has no way to express. DSH does
- * not declare `systemPromptUpdate` for this adapter, so this arrives only from a
- * future producer; fail loudly rather than rewriting the history.
- */
-function misplacedSystem(profile: RouteProfile): LlmError {
-  return LlmError.fromFailure({
-    message: `llm-omp-transports: a system message after a non-system message cannot be projected; the ${profile.provider} transport carries system text only ahead of the conversation`,
-    code: CONTENT_UNSUPPORTED,
-  })
-}
 
 /** Collect a system-role message's text blocks; anything else is unsupported input. */
 function systemText(content: readonly ContentBlock[], profile: RouteProfile): string[] {

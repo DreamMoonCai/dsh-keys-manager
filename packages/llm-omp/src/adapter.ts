@@ -16,7 +16,7 @@
  *
  * @module dsh-llm-omp-transports/adapter
  */
-import { LlmAdapter, LlmError, ReasoningEffortId, assertUsableApiKey } from '@deepseek-ai/dsh-llm'
+import { INVALID_CREDENTIAL_CODE, LlmAdapter, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
   GenerateOptions,
   LlmModelInfo,
@@ -77,6 +77,31 @@ import type {
   OmpGoogleModel,
   OmpGoogleOptions,
 } from './omp.js'
+
+/**
+ * Judge one resolved API key, returning it trimmed.
+ *
+ * DSH 0.2.3 dropped `assertUsableApiKey` from `@deepseek-ai/dsh-llm`, and the
+ * check is a blank test plus a printable-ASCII test, so this build keeps its own.
+ * A key outside that set cannot reach any provider, because `fetch` refuses to
+ * build the header; the reference name is what makes the refusal actionable.
+ */
+function assertUsableApiKey(raw: string, pkg: string, ref: string): string {
+  const value = raw.trim()
+  if (value.length === 0) {
+    throw new LlmError(
+      `${pkg}: the API key resolved from ${ref} is blank; set ${ref} to the raw key`,
+      INVALID_CREDENTIAL_CODE,
+    )
+  }
+  if (!/^[\x21-\x7E]+$/.test(value)) {
+    throw new LlmError(
+      `${pkg}: the API key resolved from ${ref} contains characters no HTTP header can carry; set ${ref} to the raw key alone`,
+      INVALID_CREDENTIAL_CODE,
+    )
+  }
+  return value
+}
 
 /** The Cursor provider route this adapter owns. */
 export const CURSOR_ROUTE = 'cursor'
@@ -178,16 +203,45 @@ export interface TransportRoute<Row extends TransportRow, Model, Options extends
   readonly efforts?: (row: Row) => readonly string[] | undefined
 }
 
-/** The Cursor route's facts. */
-export const CURSOR_TRANSPORT_ROUTE: TransportRoute<CursorModelRow, OmpCursorModel, OmpCursorOptions> = {
-  id: CURSOR_ROUTE,
-  displayName: 'Cursor',
-  credentialKey: CURSOR_CREDENTIAL_KEY,
-  profile: CURSOR_PROFILE,
-  models: CURSOR_MODELS,
-  project: projectRequest,
-  efforts: row => row.thinking?.efforts,
-}
+/**
+ * The Cursor route's facts.
+ *
+ * `sessionFor` is the adapter-owned map that carries one Cursor Run across the
+ * steps of a tool turn: the relay parks a held MCP call in it and resumes on the
+ * next call. Keying it per DSH session keeps one session's parked turn from
+ * resuming another's, and the small bound keeps a long-lived daemon from
+ * retaining every session it ever served.
+ */
+export const CURSOR_TRANSPORT_ROUTE: TransportRoute<CursorModelRow, OmpCursorModel, OmpCursorOptions> = (() => {
+  const sessions = new Map<string, Map<string, unknown>>()
+  const sessionFor = (key: string): Map<string, unknown> => {
+    const existing = sessions.get(key)
+    if (existing !== undefined) {
+      // Re-insert on every use so the eviction below is LRU, not FIFO: an active
+      // session's parked tool turn must never be the first one dropped.
+      sessions.delete(key)
+      sessions.set(key, existing)
+      return existing
+    }
+    if (sessions.size >= 64) {
+      const oldest = sessions.keys().next().value
+      if (oldest !== undefined) sessions.delete(oldest)
+    }
+    const created = new Map<string, unknown>()
+    sessions.set(key, created)
+    return created
+  }
+  return {
+    id: CURSOR_ROUTE,
+    displayName: 'Cursor',
+    credentialKey: CURSOR_CREDENTIAL_KEY,
+    profile: CURSOR_PROFILE,
+    models: CURSOR_MODELS,
+    project: (row, options) =>
+      projectRequest(row, options, undefined, sessionFor(String(options.sessionId ?? 'default'))),
+    efforts: row => row.thinking?.efforts,
+  }
+})()
 
 /** The Devin route's facts. */
 export const DEVIN_TRANSPORT_ROUTE: TransportRoute<DevinModelRow, OmpDevinModel, OmpDevinOptions> = {

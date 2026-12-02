@@ -24,7 +24,7 @@
  * @module dsh-llm-omp-transports/omp-reach
  */
 import { readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 
 /** Collapse `a/../b` so a resolved edge compares equal to the shim's own key. */
 function normalizePath(path) {
@@ -47,7 +47,7 @@ function normalizePath(path) {
  * @param importPath - the edge's resolved path.
  */
 function edgeTarget(packageRoot, importPath) {
-  if (importPath.startsWith('/')) return normalizePath(relative(packageRoot, importPath).split('\\').join('/'))
+  if (isAbsolute(importPath)) return normalizePath(relative(packageRoot, importPath).split('\\').join('/'))
   return normalizePath(importPath)
 }
 
@@ -99,7 +99,7 @@ export function shimImportsOf(metafile, { packageRoot, shimPaths }) {
         reached.get(shim).add('Bun')
         continue
       }
-      const file = importerPath.startsWith('/') ? importerPath : join(packageRoot, importerPath)
+      const file = isAbsolute(importerPath) ? importerPath : join(packageRoot, importerPath)
       if (!sources.has(file)) sources.set(file, readFileSync(file, 'utf8'))
       for (const name of namedImports(sources.get(file), edge.original)) reached.get(shim).add(name)
     }

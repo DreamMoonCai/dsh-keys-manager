@@ -8,7 +8,7 @@
       "entry": "lib/omp/cursor.mjs",
       "metafile": "lib/omp/cursor.metafile.json",
       "moduleCount": 143,
-      "bytes": 1490160,
+      "bytes": 1492235,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -45,7 +45,7 @@
       "entry": "lib/omp/devin.mjs",
       "metafile": "lib/omp/devin.metafile.json",
       "moduleCount": 138,
-      "bytes": 1449211,
+      "bytes": 1451286,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -81,7 +81,7 @@
       "entry": "lib/omp/google.mjs",
       "metafile": "lib/omp/google.metafile.json",
       "moduleCount": 146,
-      "bytes": 1392825,
+      "bytes": 1394900,
       "piUtilsShim": "scripts/omp-shim/pi-utils-google.ts",
       "shimImports": {
         "pi-utils": [
@@ -116,7 +116,7 @@
       "entry": "lib/omp/factory-droid.mjs",
       "metafile": "lib/omp/factory-droid.metafile.json",
       "moduleCount": 231,
-      "bytes": 2204635,
+      "bytes": 2206915,
       "piUtilsShim": "scripts/omp-shim/pi-utils-factory-droid.ts",
       "shimImports": {
         "pi-utils": [
@@ -165,7 +165,7 @@
       "entry": "lib/omp/gitlab-duo.mjs",
       "metafile": "lib/omp/gitlab-duo.metafile.json",
       "moduleCount": 262,
-      "bytes": 2851404,
+      "bytes": 2853684,
       "piUtilsShim": "scripts/omp-shim/pi-utils-gitlab-duo.ts",
       "shimImports": {
         "pi-utils": [
@@ -214,7 +214,7 @@
       "entry": "lib/omp/gitlab-duo-agent.mjs",
       "metafile": "lib/omp/gitlab-duo-agent.metafile.json",
       "moduleCount": 126,
-      "bytes": 1076185,
+      "bytes": 1078260,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -247,7 +247,7 @@
       "entry": "lib/omp/antigravity-cli.mjs",
       "metafile": "lib/omp/antigravity-cli.metafile.json",
       "moduleCount": 101,
-      "bytes": 1120298,
+      "bytes": 1122388,
       "piUtilsShim": "scripts/omp-shim/pi-utils-antigravity.ts",
       "bunGlobalShim": "scripts/omp-shim/bun-global-antigravity.ts",
       "bunModulesShim": "scripts/omp-shim/bun-modules-antigravity.ts",
@@ -287,7 +287,7 @@
       "entry": "lib/omp/antigravity-login.mjs",
       "metafile": "lib/omp/antigravity-login.metafile.json",
       "moduleCount": 71,
-      "bytes": 923773,
+      "bytes": 925862,
       "piUtilsShim": "scripts/omp-shim/pi-utils-antigravity.ts",
       "bunGlobalShim": "scripts/omp-shim/bun-global-antigravity.ts",
       "bunModulesShim": "scripts/omp-shim/bun-modules-antigravity.ts",
@@ -365,7 +365,7 @@
     ]
   },
   "sourceHashes": {
-    "@oh-my-pi/pi-ai/src/providers/cursor.ts": "sha256:2f3f7cbd912507352923384440a164a178ba645cf79fc059ce929484fb86f2fa",
+    "@oh-my-pi/pi-ai/src/providers/cursor.ts": "sha256:544eb105e3d66cbba5007c94617cdbb669f7df858ba04a14419b2778d0abe8e9",
     "@oh-my-pi/pi-catalog/src/discovery/cursor-proto.ts": "sha256:1079721f5231dbaf94b944fe6b1342e86ad72eedd8af319ff6a4ee883c73f9ec",
     "@oh-my-pi/pi-catalog/src/models.json": "sha256:d183025c204d185d1a002fccfc2bd7afd39407c3b96062fa373e56947e1ccdaf",
     "@oh-my-pi/pi-catalog/src/wire/cursor.ts": "sha256:1fead4198e3622d8d0b40ea83cb718f2927cf51a05b598ffd048212aa1a7e886",

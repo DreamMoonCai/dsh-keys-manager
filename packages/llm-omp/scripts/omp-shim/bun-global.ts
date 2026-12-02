@@ -23,6 +23,7 @@
  *
  * @module dsh-llm-omp-transports/omp-shim/bun-global
  */
+import { execFileSync } from 'node:child_process'
 import { createHash, type BinaryLike, type BinaryToTextEncoding, type Hash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
@@ -114,9 +115,93 @@ export class CryptoHasher {
   }
 }
 
+/** The variables the transports read before opening their own sockets. */
+const PROXY_VARIABLES = new Set([
+  'HTTPS_PROXY',
+  'https_proxy',
+  'HTTP_PROXY',
+  'http_proxy',
+  'ALL_PROXY',
+  'all_proxy',
+])
+
+/** How long one registry read answers every proxy lookup. */
+const SYSTEM_PROXY_TTL_MS = 30_000
+
+let systemProxyReadAt = 0
+let systemProxyUrl: string | undefined
+
+/**
+ * The Windows system proxy, read from the Internet Settings key.
+ *
+ * A host that runs this transport as a plugin does not necessarily export
+ * `HTTPS_PROXY` into its own process, and a direct connection to the provider
+ * endpoint is refused in some regions. Reading the same setting the desktop
+ * proxy uses keeps the transport reachable without the operator exporting
+ * anything. The setting is cached because each lookup runs on the request path.
+ * @returns the proxy URL, or `undefined` when none is configured.
+ */
+function readSystemProxy(): string | undefined {
+  if (process.platform !== 'win32') return undefined
+  const now = Date.now()
+  if (systemProxyReadAt !== 0 && now - systemProxyReadAt < SYSTEM_PROXY_TTL_MS) return systemProxyUrl
+  let resolved: string | undefined
+  try {
+    const output = execFileSync(
+      'reg',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'],
+      { encoding: 'utf8', windowsHide: true, timeout: 5_000 },
+    )
+    const server = /ProxyServer\s+REG_SZ\s+(.+)/i.exec(output)?.[1]?.trim()
+    const enabled = /ProxyEnable\s+REG_DWORD\s+0x0*1\b/i.test(output)
+    if (enabled && server !== undefined) {
+      const parts = server.split(';').map(part => part.trim()).filter(Boolean)
+      const http = parts.find(part => part.startsWith('http='))?.slice(5) ?? parts[0]
+      if (http !== undefined && http !== '') resolved = http.includes('://') ? http : `http://${http}`
+    }
+  } catch {
+    // A missing `reg`, a denied key or a malformed value all mean "no proxy".
+  }
+  systemProxyReadAt = now
+  systemProxyUrl = resolved
+  return resolved
+}
+
+/**
+ * `process.env` with a system-proxy fallback on the proxy variables.
+ *
+ * The transport reads `Bun.env.HTTPS_PROXY || Bun.env.https_proxy` and then
+ * `ALL_PROXY`; answering those names from the registry when the environment
+ * leaves them unset is what makes the fallback apply without touching the
+ * bundled graph. Every other name, and every write, passes through unchanged.
+ */
+const env = new Proxy(process.env, {
+  get(target, property) {
+    const value = Reflect.get(target, property, target)
+    if (value !== undefined || typeof property !== 'string' || !PROXY_VARIABLES.has(property)) return value
+    return readSystemProxy()
+  },
+  set(target, property, value) {
+    return Reflect.set(target, property, value, target)
+  },
+  has(target, property) {
+    if (Reflect.has(target, property)) return true
+    return typeof property === 'string' && PROXY_VARIABLES.has(property) && readSystemProxy() !== undefined
+  },
+  deleteProperty(target, property) {
+    return Reflect.deleteProperty(target, property)
+  },
+  ownKeys(target) {
+    return Reflect.ownKeys(target)
+  },
+  getOwnPropertyDescriptor(target, property) {
+    return Reflect.getOwnPropertyDescriptor(target, property)
+  },
+}) as NodeJS.ProcessEnv
+
 /** The `Bun` global surface the transport graph reads. */
 export const Bun = {
-  env: process.env,
+  env,
   /**
    * See the module note: deterministic FNV-1a instead of wyhash, with Bun's
    * `number` return contract (the u64 bit pattern, not a `bigint`).
