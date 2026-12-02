@@ -265,6 +265,9 @@ describe('OmpCursorAdapter text streaming', () => {
       transport,
     })
 
+    // An attachment reference the adapter cannot resolve is the refusal this
+    // exercises now: the cursor route does carry images, so a block that still
+    // fails is one whose bytes never arrived.
     await expect(
       collect(
         adapter.stream(
@@ -282,6 +285,53 @@ describe('OmpCursorAdapter text streaming', () => {
     expect(reads).toBe(0)
     expect(calls).toHaveLength(0)
   })
+
+  it('forwards an image the attachment store resolves', async () => {
+    const { transport, calls } = scriptedTransport('cursor-text.jsonl')
+    const reads: string[] = []
+    const adapter = new OmpCursorAdapter({
+      access: async () => 'test-token',
+      transport,
+      attachments: () => ({
+        readImage: async ref => {
+          reads.push(String(ref.attachmentId))
+          return { data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }
+        },
+      }),
+    })
+
+    await collect(
+      adapter.stream(
+        request({
+          messages: [
+            createUserMessage({
+              content: [
+                { type: 'text', text: 'look' },
+                {
+                  type: 'image',
+                  attachment: { attachmentId: 'img-1', mediaType: 'image/png', width: 1, height: 1, bytes: 4 },
+                } as never,
+              ],
+              source: { kind: 'user' },
+            }),
+          ],
+        }),
+      ),
+    )
+
+    // One read, keyed by the reference, and the projected turn carries the bytes.
+    expect(reads).toEqual(['img-1'])
+    const first = calls[0]?.context.messages[0]
+    const image = first?.content.find(block => block.type === 'image')
+    expect(image).toEqual({ type: 'image', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64'), mimeType: 'image/png' })
+  })
+
+  it('declares image only where the transport carries it, so text routes keep the fallback', async () => {
+    const { adapter } = adapterFor('cursor-text.jsonl')
+    const info = await adapter.resolveModel(CURSOR_ROUTE, 'claude-4.5-sonnet')
+
+    expect(info.inputModalities).toContain('image')
+  })
 })
 
 describe('OmpCursorAdapter catalog', () => {
@@ -290,11 +340,13 @@ describe('OmpCursorAdapter catalog', () => {
     const models = await adapter.listModels(CURSOR_ROUTE)
 
     expect(models).toHaveLength(123)
+    // The row's own `input` is what gets advertised now that the cursor route
+    // carries the bytes it references.
     expect(models.find(model => model.id === 'claude-4.5-sonnet')).toEqual({
       provider: 'cursor',
       id: 'claude-4.5-sonnet',
       name: 'Claude Sonnet 4.5',
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
     })
     expect(models.every(model => model.provider === 'cursor' && model.name.length > 0)).toBe(true)
   })
@@ -306,7 +358,7 @@ describe('OmpCursorAdapter catalog', () => {
       provider: 'cursor',
       id: 'claude-4.5-sonnet',
       name: 'Claude Sonnet 4.5',
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
       context: { contextWindow: SONNET.contextWindow },
       reasoning: {
         efforts: [
@@ -347,9 +399,15 @@ describe('OmpCursorAdapter catalog', () => {
     const { adapter } = adapterFor('cursor-text.jsonl')
     const blockFor: Record<ModelModality, ContentBlock> = {
       text: { type: 'text', text: 'Hello' },
-      // The projection dispatches on `block.type` alone; the payload is never read.
-      image: { type: 'image' } as unknown as ContentBlock,
+      image: {
+        type: 'image',
+        attachment: { attachmentId: 'img-1', mediaType: 'image/png', width: 1, height: 1, bytes: 1 },
+      } as unknown as ContentBlock,
     }
+    // The bytes the adapter would have read for that reference. An advertised
+    // modality has to survive projection with its payload present, which is the
+    // only state DSH reaches once it hands over the reference.
+    const bytes = new Map([['img-1', { data: 'AA==', mimeType: 'image/png' }]])
     let checked = 0
 
     for (const row of CURSOR_MODELS) {
@@ -357,7 +415,14 @@ describe('OmpCursorAdapter catalog', () => {
       for (const modality of info.inputModalities ?? []) {
         const messages = [createUserMessage({ content: [blockFor[modality]], source: { kind: 'user' } })]
         expect(
-          () => projectRequest(row, request({ model: row.id, messages }), 'token'),
+          () =>
+            projectRequest(
+              row,
+              request({ model: row.id, messages }),
+              'token',
+              undefined,
+              modality === 'image' ? bytes : undefined,
+            ),
           `${row.id}/${modality}`,
         ).not.toThrow()
         checked += 1

@@ -293,6 +293,10 @@ export interface OmpContentBlock {
   readonly id?: string
   readonly name?: string
   readonly arguments?: Readonly<Record<string, unknown>>
+  /** Base64 image bytes; set only on an `image` block. */
+  readonly data?: string
+  /** The image's media type; set only on an `image` block. */
+  readonly mimeType?: string
 }
 
 /** A tool invocation the transport emits for DSH's tool loop to execute. */

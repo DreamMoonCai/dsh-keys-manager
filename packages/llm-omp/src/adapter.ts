@@ -18,6 +18,7 @@
  */
 import { INVALID_CREDENTIAL_CODE, LlmAdapter, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
+  ContentBlock,
   GenerateOptions,
   LlmModelInfo,
   LlmProviderInfo,
@@ -37,6 +38,7 @@ import { CURSOR_CREDENTIAL_KEY } from './cursor/credentials.js'
 import { DEVIN_CREDENTIAL_KEY } from './devin/credentials.js'
 import {
   ANTIGRAVITY_CLI_PROFILE,
+  CONTENT_UNSUPPORTED,
   CURSOR_PROFILE,
   DEVIN_PROFILE,
   FACTORY_DROID_PROFILE,
@@ -53,7 +55,7 @@ import {
   projectGoogleRequest,
   projectRequest,
 } from './projection.js'
-import type { RouteProfile } from './projection.js'
+import type { ProjectedImages, RouteProfile } from './projection.js'
 import type { OmpAssistantMessageEvent, OmpContext } from './omp.js'
 import type {
   CursorModelRow,
@@ -124,15 +126,57 @@ export const UNKNOWN_MODEL = 'UNKNOWN_MODEL'
 export const UNKNOWN_PROVIDER = 'UNKNOWN_PROVIDER'
 
 /**
- * Input modalities every advertised row carries.
+ * Input modalities one advertised row carries.
  *
- * shortcut: both projections carry text only and refuse every non-text block
- * with `CONTENT_UNSUPPORTED`, so advertising the catalog row's `input` verbatim
- * would promise a turn this route fails after DSH's own image→text fallback is
- * skipped. Task 2/3 add image forwarding; that is when `row.input` becomes
- * advertisable again.
+ * A row's own `input` is advertisable only when the route can actually carry
+ * every modality it names. DSH keys its image gate on this list, and it skips
+ * its own image→text fallback once `image` is present, so an over-claim fails
+ * the turn after the fallback is already gone. The route therefore states its
+ * reachable set here, and a row outside it is narrowed to text.
  */
-const INPUT_MODALITIES: readonly ModelModality[] = ['text']
+const TEXT_ONLY: readonly ModelModality[] = ['text']
+
+/**
+ * Every durable image reference in one request, keyed by attachment id.
+ *
+ * One image can appear in more than one message, and the store is content
+ * addressed, so the same reference is read once. Only user and developer
+ * content is visited: those are the blocks the projection forwards as a turn.
+ */
+function imageRefsOf(
+  messages: readonly { readonly role: string; readonly content: readonly ContentBlock[] }[],
+): Map<string, { readonly attachmentId: string; readonly mediaType: string }> {
+  const refs = new Map<string, { readonly attachmentId: string; readonly mediaType: string }>()
+  const visit = (blocks: readonly ContentBlock[]): void => {
+    for (const block of blocks) {
+      if (block.type === 'image') {
+        const attachment = block.attachment as { readonly attachmentId: string; readonly mediaType: string }
+        refs.set(String(attachment.attachmentId), attachment)
+        continue
+      }
+      // A tool result's own content is typed as plain text on this seam, but the
+      // provider may still have nested an image there; the runtime shape is what
+      // decides, and a block without `content` is simply not one.
+      const nested = (block as unknown as { readonly content?: readonly ContentBlock[] }).content
+      if (Array.isArray(nested)) visit(nested)
+    }
+  }
+  for (const message of messages) {
+    // Only the roles whose content this seam forwards as a turn: a tool result
+    // replays as text on the Cursor wire, so an image nested there could not
+    // reach the model even when its bytes are read here.
+    if (message.role === 'user' || message.role === 'developer') visit(message.content)
+  }
+  return refs
+}
+
+/** The modalities a row advertises, narrowed to what its route can carry. */
+function modalitiesFor(row: TransportRow, carried: readonly ModelModality[]): readonly ModelModality[] {
+  const declared = (row as { readonly input?: readonly string[] }).input ?? TEXT_ONLY
+  return declared.filter((modality): modality is ModelModality =>
+    carried.includes(modality as ModelModality),
+  )
+}
 
 /** Display names for the catalog's reasoning efforts. */
 const EFFORT_NAMES: Readonly<Record<string, string>> = {
@@ -150,6 +194,8 @@ interface TransportRow {
   readonly name: string
   /** Absent when the pin states no number for the row (the seam's field is optional). */
   readonly contextWindow?: number
+  /** The input kinds the pin advertises for the row; absent means text only. */
+  readonly input?: readonly string[]
 }
 
 /** The transport options both routes accept at their shared surface. */
@@ -192,8 +238,20 @@ export interface TransportRoute<Row extends TransportRow, Model, Options extends
   readonly profile: RouteProfile
   /** The generated catalog. */
   readonly models: readonly Row[]
+  /**
+   * The input modalities this route's transport can actually carry.
+   *
+   * A row's own `input` is narrowed to this set before it is advertised, so a
+   * route that forwards no pixels never claims `image` and DSH keeps its own
+   * image→text fallback in play for it.
+   */
+  readonly carries: readonly ModelModality[]
   /** Project one DSH request onto this route's transport arguments. */
-  readonly project: (row: Row, options: GenerateOptions<string>) => ProjectedTransportRequest<Model, Options>
+  readonly project: (
+    row: Row,
+    options: GenerateOptions<string>,
+    images?: ProjectedImages,
+  ) => ProjectedTransportRequest<Model, Options>
   /**
    * The row's advertised reasoning efforts.
    *
@@ -237,8 +295,15 @@ export const CURSOR_TRANSPORT_ROUTE: TransportRoute<CursorModelRow, OmpCursorMod
     credentialKey: CURSOR_CREDENTIAL_KEY,
     profile: CURSOR_PROFILE,
     models: CURSOR_MODELS,
-    project: (row, options) =>
-      projectRequest(row, options, undefined, sessionFor(String(options.sessionId ?? 'default'))),
+    carries: ['text', 'image'],
+    project: (row, options, images) =>
+      projectRequest(
+        row,
+        options,
+        undefined,
+        sessionFor(String(options.sessionId ?? 'default')),
+        images,
+      ),
     efforts: row => row.thinking?.efforts,
   }
 })()
@@ -250,7 +315,8 @@ export const DEVIN_TRANSPORT_ROUTE: TransportRoute<DevinModelRow, OmpDevinModel,
   credentialKey: DEVIN_CREDENTIAL_KEY,
   profile: DEVIN_PROFILE,
   models: DEVIN_MODELS,
-  project: projectDevinRequest,
+  carries: ['text'],
+  project: (row, options) => projectDevinRequest(row, options),
 }
 
 /**
@@ -268,6 +334,7 @@ export const GOOGLE_GEMINI_CLI_TRANSPORT_ROUTE: TransportRoute<GoogleModelRow, O
   credentialKey: `llm-omp-transports/${GOOGLE_GEMINI_CLI_ROUTE}`,
   profile: GOOGLE_GEMINI_CLI_PROFILE,
   models: GOOGLE_GEMINI_CLI_MODELS,
+  carries: ['text'],
   project: (row, options) => projectGoogleRequest(row, GOOGLE_GEMINI_CLI_PROFILE, options),
   efforts: row => row.thinking?.efforts,
 }
@@ -314,6 +381,7 @@ export const ANTIGRAVITY_CLI_TRANSPORT_ROUTE: TransportRoute<
     credentialKey: `llm-omp-transports/${ANTIGRAVITY_CLI_ROUTE}`,
     profile: ANTIGRAVITY_CLI_PROFILE,
     models: ANTIGRAVITY_CLI_MODELS,
+    carries: ['text'],
     project: (row, options) =>
       projectAntigravityCliRequest(
         row,
@@ -351,6 +419,7 @@ export const FACTORY_DROID_TRANSPORT_ROUTE: TransportRoute<
   credentialKey: FACTORY_DROID_CREDENTIAL_KEY,
   profile: FACTORY_DROID_PROFILE,
   models: FACTORY_DROID_MODELS,
+  carries: ['text'],
   project: (row, options) => projectFactoryDroidRequest(row, options),
 }
 
@@ -374,6 +443,7 @@ export const GITLAB_DUO_TRANSPORT_ROUTE: TransportRoute<
   credentialKey: GITLAB_DUO_CREDENTIAL_KEY,
   profile: GITLAB_DUO_PROFILE,
   models: GITLAB_DUO_MODELS,
+  carries: ['text'],
   project: (row, options) => projectGitLabDuoRequest(row, options),
 }
 
@@ -398,6 +468,7 @@ export const GITLAB_DUO_AGENT_TRANSPORT_ROUTE: TransportRoute<
   credentialKey: GITLAB_DUO_AGENT_CREDENTIAL_KEY,
   profile: GITLAB_DUO_AGENT_PROFILE,
   models: GITLAB_DUO_AGENT_MODELS,
+  carries: ['text'],
   project: (row, options) => projectGitLabDuoAgentRequest(row, options),
 }
 
@@ -449,6 +520,23 @@ export interface OmpAdapterOptions<Model, Options extends TransportOptions, Row 
    * its static table.
    */
   rows?: () => Promise<readonly Row[]>
+  /**
+   * The host's attachment store, or undefined when the host has none.
+   *
+   * An image block carries a durable reference, not pixels, so a route that
+   * advertises `image` has to read the bytes before it projects. A route that
+   * does not advertise `image` never asks, and a host without the service keeps
+   * working for every text-only turn.
+   */
+  attachments?: () => AttachmentsLike | undefined
+}
+
+/** The slice of the host attachment store an image-bearing request needs. */
+export interface AttachmentsLike {
+  readImage(
+    ref: { readonly attachmentId: string; readonly mediaType: string },
+    signal?: AbortSignal,
+  ): Promise<{ readonly data: Uint8Array }>
 }
 
 /** The adapter configuration for one concrete route. */
@@ -533,7 +621,7 @@ abstract class OmpTransportAdapter<
         provider,
         id: row.id,
         name: row.name,
-        inputModalities: [...INPUT_MODALITIES],
+        inputModalities: [...modalitiesFor(row, this.config.route.carries)],
       }))
   }
 
@@ -566,10 +654,15 @@ abstract class OmpTransportAdapter<
       return
     }
     const row = await this.rowFor(options.model)
+    // An image block carries a durable reference, so the bytes are read here,
+    // once, and handed to the projection keyed by attachment id. The read costs
+    // a file open per referenced image, and a route that advertises text only
+    // never reaches it: `imageRefsOf` answers no refs for such a row.
+    const images = await this.resolveImages(row, options)
     // Validate and project before touching the credential: a refused request
     // must not pay a credential read. Only a request that can be served
     // resolves `access` and carries its token into the transport options.
-    const request = this.config.route.project(row, options)
+    const request = this.config.route.project(row, options, images)
     let credential: string
     try {
       credential = await this.config.access(options.signal)
@@ -598,6 +691,39 @@ abstract class OmpTransportAdapter<
     yield* projectEvents(this.config.transport(request.model, request.context, transportOptions), options.signal, this.config.route.profile)
   }
 
+  /**
+   * Read the bytes of every image the request references.
+   *
+   * @remarks
+   * Only a row that advertises `image` reaches the store: a text-only row answers
+   * an empty map, and the projection then refuses the block by name, which is the
+   * behaviour such a route had before images were resolvable at all. A row that
+   * does advertise `image` but whose host has no attachment service raises the
+   * seam's own unsupported-content failure instead of dropping the image.
+   * @returns attachment id → base64 bytes and media type; empty when nothing to do.
+   */
+  private async resolveImages(
+    row: Row,
+    options: GenerateOptions<string>,
+  ): Promise<ProjectedImages | undefined> {
+    if (!modalitiesFor(row, this.config.route.carries).includes('image')) return undefined
+    const refs = imageRefsOf(options.messages)
+    if (refs.size === 0) return undefined
+    const store = this.config.attachments?.()
+    if (store === undefined) {
+      throw LlmError.fromFailure({
+        message: `llm-omp-transports: the ${this.config.route.id} route accepts images but the host exposes no attachment store`,
+        code: CONTENT_UNSUPPORTED,
+      })
+    }
+    const resolved = new Map<string, { data: string; mimeType: string }>()
+    for (const [id, ref] of refs) {
+      const read = await store.readImage(ref, options.signal)
+      resolved.set(id, { data: Buffer.from(read.data).toString('base64'), mimeType: ref.mediaType })
+    }
+    return resolved
+  }
+
   /** Build the seam's exact-model metadata from one catalog row. */
   private modelInfo(provider: string, row: Row): LlmResolvedModelInfo {
     const efforts = this.config.route.efforts?.(row) ?? []
@@ -605,7 +731,7 @@ abstract class OmpTransportAdapter<
       provider,
       id: row.id,
       name: row.name,
-      inputModalities: [...INPUT_MODALITIES],
+      inputModalities: [...modalitiesFor(row, this.config.route.carries)],
       // A row the pin gives no window for advertises none: the seam reads an
       // absent `context` as "capacity not stated", which is the truth here.
       ...(row.contextWindow === undefined ? {} : { context: { contextWindow: row.contextWindow } }),

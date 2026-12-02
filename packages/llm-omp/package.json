@@ -47,7 +47,6 @@
     "typecheck": "node scripts/generate-google-client-facts.mjs && tsc --noEmit -p tsconfig.json",
     "build": "node scripts/generate-google-client-facts.mjs && node scripts/build-omp.mjs && tsc -p tsconfig.build.json",
     "test": "node scripts/generate-google-client-facts.mjs && vitest run",
-    "prepare": "pnpm run build",
     "prepack": "pnpm run build"
   },
   "engines": {

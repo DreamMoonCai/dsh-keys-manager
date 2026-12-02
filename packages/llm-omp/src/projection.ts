@@ -357,9 +357,10 @@ export function projectRequest(
   options: GenerateOptions<string>,
   accessToken?: string,
   sessionState?: Map<string, unknown>,
+  images?: ProjectedImages,
 ): ProjectedRequest {
   const wireModelId = resolveWireModelId(row, options.reasoningEffort)
-  const context = projectContext(CURSOR_PROFILE, options)
+  const context = projectContext(CURSOR_PROFILE, options, images)
   return {
     model: { api: CURSOR_PROFILE.api, provider: CURSOR_PROFILE.provider, ...row },
     context,
@@ -894,7 +895,11 @@ function googleWireModelId(row: GoogleModelRow, effort: string | undefined): str
  * @param options - the assembled DSH request.
  * @returns the context for the transport's second positional argument.
  */
-function projectContext(profile: RouteProfile, options: GenerateOptions<string>): OmpContext {
+function projectContext(
+  profile: RouteProfile,
+  options: GenerateOptions<string>,
+  images?: ProjectedImages,
+): OmpContext {
   const tools = projectTools(options, profile)
   const systemPrompt: string[] = []
   if (options.system !== undefined && options.system.length > 0) systemPrompt.push(options.system)
@@ -914,7 +919,7 @@ function projectContext(profile: RouteProfile, options: GenerateOptions<string>)
       continue
     }
     if (message.role === 'user' || message.role === 'developer') {
-      const content = plainContent(message.content, message.role, profile)
+      const content = plainContent(message.content, message.role, profile, images)
       // A developer message that carried only tool updates projects to no wire
       // content; emitting an empty turn would add noise the transport replays.
       if (content.length > 0) messages.push({ role: message.role, content, timestamp: 0 })
@@ -1020,19 +1025,41 @@ function systemText(content: readonly ContentBlock[], profile: RouteProfile): st
 }
 
 /**
- * Map user content to Cursor's text-only turn steps.
+ * The image bytes one projection resolved before it ran.
+ *
+ * DSH hands the adapter a durable attachment reference, not pixels: the
+ * route's projection is synchronous and the read is not, so the caller
+ * resolves every referenced image first and passes the result in keyed by
+ * attachment id. A reference with no entry stays a refusal, which is what a
+ * route whose transport cannot carry pixels wants.
+ */
+export type ProjectedImages = ReadonlyMap<string, { readonly data: string; readonly mimeType: string }>
+
+/**
+ * Map user content to Cursor's turn steps.
  *
  * Developer content may also carry `tool-addition` / `tool-removal` blocks,
  * which have no wire representation: the active declarations travel as MCP
  * tool definitions instead, so those blocks are folded out rather than refused.
+ * An image block is forwarded only when `images` carries its bytes; every
+ * other non-text block is still a typed refusal.
  */
 function plainContent(
   content: readonly ContentBlock[],
   role: 'user' | 'developer',
   profile: RouteProfile,
+  images: ProjectedImages | undefined,
 ): OmpContentBlock[] {
   return content.flatMap((block): OmpContentBlock[] => {
     if (block.type === 'text') return [{ type: 'text', text: block.text }]
+    if (block.type === 'image') {
+      const resolved = images?.get(String(block.attachment.attachmentId))
+      // A route that carries images still refuses one whose bytes were not read:
+      // forwarding a reference the wire cannot resolve would fail the turn later,
+      // and the attachment id is what makes this refusal actionable.
+      if (resolved === undefined) throw imageNotResolved(block.attachment.attachmentId, role, profile)
+      return [{ type: 'image', data: resolved.data, mimeType: resolved.mimeType }]
+    }
     if (role === 'developer' && (block.type === 'tool-addition' || block.type === 'tool-removal')) return []
     throw unsupportedContent(block.type, role, profile)
   })
@@ -1130,6 +1157,20 @@ function invalidToolArguments(detail: string): LlmError {
   return LlmError.fromFailure({ message: `llm-omp-transports: ${detail}`, code: TOOL_ARGUMENTS_INVALID })
 }
 
+/** Refuse an image whose bytes the caller did not supply, naming the attachment. */
+function imageNotResolved(attachmentId: string, role: string, profile: RouteProfile): LlmError {
+  return LlmError.fromFailure({
+    message: `llm-omp-transports: the ${profile.provider} route has no bytes for the image in a ${role} message (attachment ${attachmentId})`,
+    code: CONTENT_UNSUPPORTED,
+  })
+}
+
+/**
+ * Refuse a content kind this route can never carry.
+ *
+ * The wording names the kinds the seam forwards; a route that also carries
+ * images still reaches this for files and whatever a future producer adds.
+ */
 function unsupportedContent(kind: string, role: string, profile: RouteProfile): LlmError {
   return LlmError.fromFailure({
     message: `llm-omp-transports: the ${profile.provider} route carries text, reasoning and tool calls only; ${role} message content block "${kind}" is not supported`,

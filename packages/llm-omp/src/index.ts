@@ -51,7 +51,7 @@ import {
   OmpGitLabDuoAgentAdapter,
   OmpGoogleGeminiCliAdapter,
 } from './adapter.js'
-import type { OmpTransportOf } from './adapter.js'
+import type { AttachmentsLike, OmpTransportOf } from './adapter.js'
 import { FactoryDroidAuthError, loginFactoryDroid } from './factory-droid/auth.js'
 import type { FactoryDroidFetch } from './factory-droid/auth.js'
 import { createFactoryDroidAccess, readFactoryDroidGrant } from './factory-droid/credentials.js'
@@ -1075,11 +1075,16 @@ function bundledTransport<Model, Options>(
  * credential store. The transport is the bundled artifact, still loaded only on
  * the first request.
  */
-export function createCursorAdapter(credentials: CredentialRecordsLike, models?: () => readonly string[] | undefined): OmpCursorAdapter {
+export function createCursorAdapter(
+  credentials: CredentialRecordsLike,
+  models?: () => readonly string[] | undefined,
+  attachments?: () => AttachmentsLike | undefined,
+): OmpCursorAdapter {
   return new OmpCursorAdapter({
     access: createCursorAccess(credentials),
     transport: bundledTransport('cursor', 'streamCursor', 'Cursor'),
     ...(models === undefined ? {} : { models }),
+    ...(attachments === undefined ? {} : { attachments }),
   })
 }
 
@@ -1269,7 +1274,15 @@ export function apply(ctx: Context, config: Config = {}): void {
   // registration), then `reconcile` shrinks both sets to the routes holding a
   // credential record, so an unsigned-in route appears in neither DSH list.
   const adapterHandles: AdapterRegistrationHandle[] = []
-  adapterHandles.push(ctx.llm.registerAdapter([CURSOR_ROUTE], createCursorAdapter(host.credentials, models('cursor'))))
+  adapterHandles.push(
+    ctx.llm.registerAdapter(
+      [CURSOR_ROUTE],
+      // The attachment store is read through a getter: the host may mount it
+      // after this plugin starts, and an image-bearing turn is the first thing
+      // that needs it.
+      createCursorAdapter(host.credentials, models('cursor'), () => ctx.get('attachments') as AttachmentsLike | undefined),
+    ),
+  )
   adapterHandles.push(ctx.llm.registerAdapter([DEVIN_ROUTE], createDevinAdapter(host.credentials, models('devin'))))
   adapterHandles.push(
     ctx.llm.registerAdapter(
