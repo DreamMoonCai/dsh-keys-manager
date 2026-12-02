@@ -929,7 +929,7 @@ function projectContext(
       messages.push(historyAssistant(message, toolNames, profile))
       continue
     }
-    messages.push(historyToolResult(message, toolNames, profile))
+    messages.push(historyToolResult(message, toolNames, profile, images))
   }
 
   return {
@@ -1117,21 +1117,28 @@ function historyAssistant(
  *
  * The name comes from the assistant call carried earlier in the same history;
  * an orphan result (a truncated history) keeps an empty name, which the
- * transport renders as text because nothing pairs it. Non-text result content
- * is refused rather than dropped, like every other non-text block.
+ * transport renders as text because nothing pairs it. A result can carry an
+ * image (a tool that read a picture), and the transport encodes it as MCP
+ * image content; a block whose bytes were not resolved is refused by name.
  */
 function historyToolResult(
   message: ToolResultMessage,
   toolNames: ReadonlyMap<string, string>,
   profile: RouteProfile,
+  images: ProjectedImages | undefined,
 ): OmpHistoryMessage {
   return {
     role: 'toolResult',
     toolCallId: message.toolCallId,
     toolName: toolNames.get(message.toolCallId) ?? '',
     content: message.content.map(block => {
-      if (block.type !== 'text') throw unsupportedContent(block.type, 'tool', profile)
-      return { type: 'text', text: block.text }
+      if (block.type === 'text') return { type: 'text', text: block.text }
+      if (block.type === 'image') {
+        const resolved = images?.get(String(block.attachment.attachmentId))
+        if (resolved === undefined) throw imageNotResolved(block.attachment.attachmentId, 'tool', profile)
+        return { type: 'image', data: resolved.data, mimeType: resolved.mimeType }
+      }
+      throw unsupportedContent(block.type, 'tool', profile)
     }),
     isError: message.isError === true,
     timestamp: 0,

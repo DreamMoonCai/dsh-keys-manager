@@ -326,6 +326,54 @@ describe('OmpCursorAdapter text streaming', () => {
     expect(image).toEqual({ type: 'image', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64'), mimeType: 'image/png' })
   })
 
+  it('forwards an image a tool result carries', async () => {
+    // A tool that reads a picture hands the bytes back in its result, and the
+    // transport encodes that result as MCP image content. The adapter has to read
+    // the reference there too, or the turn fails after the tool already ran.
+    const { transport, calls } = scriptedTransport('cursor-text.jsonl')
+    const reads: string[] = []
+    const adapter = new OmpCursorAdapter({
+      access: async () => 'test-token',
+      transport,
+      attachments: () => ({
+        readImage: async ref => {
+          reads.push(String(ref.attachmentId))
+          return { data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }
+        },
+      }),
+    })
+
+    await collect(
+      adapter.stream(
+        request({
+          messages: [
+            createUserMessage({ content: [{ type: 'text', text: 'read it' }], source: { kind: 'user' } }),
+            {
+              role: 'tool',
+              content: [
+                { type: 'text', text: 'here' },
+                {
+                  type: 'image',
+                  attachment: { attachmentId: 'img-2', mediaType: 'image/png', width: 1, height: 1, bytes: 4 },
+                },
+              ],
+              toolCallId: 'call-1',
+              source: { kind: 'tool', callId: 'call-1' },
+            },
+          ],
+        } as never),
+      ),
+    )
+
+    expect(reads).toEqual(['img-2'])
+    const result = calls[0]?.context.messages.find(message => message.role === 'toolResult')
+    expect(result?.content.find(block => block.type === 'image')).toEqual({
+      type: 'image',
+      data: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64'),
+      mimeType: 'image/png',
+    })
+  })
+
   it('declares image only where the transport carries it, so text routes keep the fallback', async () => {
     const { adapter } = adapterFor('cursor-text.jsonl')
     const info = await adapter.resolveModel(CURSOR_ROUTE, 'claude-4.5-sonnet')

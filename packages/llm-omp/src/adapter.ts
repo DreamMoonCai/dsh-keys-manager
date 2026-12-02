@@ -140,8 +140,9 @@ const TEXT_ONLY: readonly ModelModality[] = ['text']
  * Every durable image reference in one request, keyed by attachment id.
  *
  * One image can appear in more than one message, and the store is content
- * addressed, so the same reference is read once. Only user and developer
- * content is visited: those are the blocks the projection forwards as a turn.
+ * addressed, so the same reference is read once. User, developer and tool
+ * content is visited: those are the blocks the projection forwards, a tool
+ * result being what a tool that reads a picture hands back.
  */
 function imageRefsOf(
   messages: readonly { readonly role: string; readonly content: readonly ContentBlock[] }[],
@@ -162,10 +163,12 @@ function imageRefsOf(
     }
   }
   for (const message of messages) {
-    // Only the roles whose content this seam forwards as a turn: a tool result
-    // replays as text on the Cursor wire, so an image nested there could not
-    // reach the model even when its bytes are read here.
-    if (message.role === 'user' || message.role === 'developer') visit(message.content)
+    // Only the roles whose content this seam forwards: system text travels as a
+    // prompt prefix and never carries a block, while an assistant turn carries
+    // text, reasoning and tool calls.
+    if (message.role === 'user' || message.role === 'developer' || message.role === 'tool') {
+      visit(message.content)
+    }
   }
   return refs
 }
