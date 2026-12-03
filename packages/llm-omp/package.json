@@ -1,6 +1,6 @@
 ﻿{
   "name": "dsh-llm-omp-transports",
-  "version": "0.4.4-fork.5",
+  "version": "0.4.4-fork.6",
   "type": "module",
   "description": "DSH transport plugin: serves providers whose wire protocols only oh-my-pi's own transport code can speak (Cursor and Devin), by registering its own routes on the dsh-llm seam.",
   "keywords": [
