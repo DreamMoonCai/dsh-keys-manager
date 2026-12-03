@@ -328,6 +328,15 @@ export interface OmpAssistantMessage {
   readonly errorMessage?: string
   /** HTTP status the transport classified the failure to. */
   readonly errorStatus?: number
+  /**
+   * The transport's own classification bits for this failure, when it made one.
+   *
+   * Cursor sets this on a rejection it decided was worth retrying: a conversation
+   * the server poisoned answers 400, and the transport rotates the wire id for
+   * the next attempt, which only works if the caller retries. The bit is the
+   * transport's verdict, so it outranks a status-only reading of the failure.
+   */
+  readonly errorId?: number
 }
 
 /** An omp user or developer message the plugin can produce. */

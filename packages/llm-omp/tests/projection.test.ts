@@ -920,4 +920,56 @@ describe('projectEvents', () => {
 
     expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'aborted', failure: { code: 'ABORTED' } } })
   })
+
+  it('reports a rejection the transport marked transient as TRANSPORT', async () => {
+    // Cursor answers a poisoned conversation with 400 and rotates the wire id for
+    // the next attempt. The transport says so with Flag.Transient, and the
+    // projection forwards that verdict: a status-only reading would call the 400
+    // terminal and the prepared rotation would never be used.
+    const chunks = await collect([
+      {
+        type: 'error',
+        reason: 'error',
+        error: {
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          stopReason: 'error',
+          content: [],
+          usage: usage(),
+          errorMessage: 'Cursor PROVIDER_ERROR: We are having trouble connecting to the model provider.',
+          errorStatus: 400,
+          errorId: 0x0002_0000,
+        },
+      },
+    ])
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'finish',
+      reason: { kind: 'error', failure: { code: 'TRANSPORT', status: 400 } },
+    })
+  })
+
+  it('keeps a 400 without the transport verdict terminal', async () => {
+    const chunks = await collect([
+      {
+        type: 'error',
+        reason: 'error',
+        error: {
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          stopReason: 'error',
+          content: [],
+          usage: usage(),
+          errorMessage: 'Cursor PROVIDER_ERROR: bad request',
+          errorStatus: 400,
+          errorId: 400,
+        },
+      },
+    ])
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'finish',
+      reason: { kind: 'error', failure: { code: 'INVALID_REQUEST' } },
+    })
+  })
 })

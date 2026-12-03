@@ -16,7 +16,13 @@
  *
  * @module dsh-llm-omp-transports/adapter
  */
-import { INVALID_CREDENTIAL_CODE, LlmAdapter, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import {
+  INVALID_CREDENTIAL_CODE,
+  LlmAdapter,
+  LlmError,
+  ReasoningEffortId,
+  resolveRetryPolicy,
+} from '@deepseek-ai/dsh-llm'
 import type {
   ContentBlock,
   GenerateOptions,
@@ -24,6 +30,7 @@ import type {
   LlmProviderInfo,
   LlmResolvedModelInfo,
   ModelModality,
+  ResolvedRetryPolicy,
   StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 
@@ -249,6 +256,16 @@ export interface TransportRoute<Row extends TransportRow, Model, Options extends
    * image→text fallback in play for it.
    */
   readonly carries: readonly ModelModality[]
+  /**
+   * The reachable transient failures, as a retry policy DSH's own retry loop runs.
+   *
+   * A route may omit this, and then every failure surfaces to the caller. Cursor
+   * needs one: its agent protocol answers a poisoned conversation with a 400
+   * `PROVIDER_ERROR` that carries no tokens, and the transport only rotates the
+   * wire id for the next turn. Re-running the step on the rotated id is what
+   * turns that into a retried request.
+   */
+  readonly retry?: ResolvedRetryPolicy
   /** Project one DSH request onto this route's transport arguments. */
   readonly project: (
     row: Row,
@@ -299,6 +316,22 @@ export const CURSOR_TRANSPORT_ROUTE: TransportRoute<CursorModelRow, OmpCursorMod
     profile: CURSOR_PROFILE,
     models: CURSOR_MODELS,
     carries: ['text', 'image'],
+    // A poisoned conversation answers 400 `PROVIDER_ERROR` with no tokens, and the
+    // transport rotates the wire id so the next attempt reaches a fresh one. The
+    // projection reports that verdict as `TRANSPORT`, which is what this policy
+    // retries; `SERVER` and `RATE_LIMIT` cover the upstream being briefly down.
+    // `INVALID_REQUEST` is deliberately absent: a genuinely malformed request
+    // replays identically, and Cursor's poisoned-conversation 400 no longer
+    // reaches that code.
+    retry: resolveRetryPolicy(
+      {
+        mode: 'normal',
+        maxRetries: 3,
+        retryableCodes: ['TRANSPORT', 'SERVER', 'RATE_LIMIT', 'TIMEOUT', 'EMPTY_RESPONSE'],
+        backoff: { initialDelayMs: 500, maxDelayMs: 4000 },
+      },
+      'llm-omp-transports/cursor',
+    ),
     project: (row, options, images) =>
       projectRequest(
         row,
@@ -613,6 +646,19 @@ abstract class OmpTransportAdapter<
   override providerInfo(provider: string): LlmProviderInfo {
     this.assertRoute(provider)
     return { id: provider, name: this.config.route.displayName }
+  }
+
+  /**
+   * Hand the route's retry policy to DSH's retry loop.
+   *
+   * @remarks
+   * The seam captures this when the route is registered, so the value is
+   * resolved once from the route table rather than rebuilt per failure. A route
+   * without one answers `undefined`, which is the seam's own default policy.
+   */
+  override providerRetryPolicy(provider: string): ResolvedRetryPolicy | undefined {
+    this.assertRoute(provider)
+    return this.config.route.retry
   }
 
   override async listModels(provider: string): Promise<readonly LlmModelInfo[]> {

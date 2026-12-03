@@ -118,6 +118,14 @@ import type {
 } from './omp.js'
 
 /** Machine code for content kinds (images, files) the adapter cannot send. */
+/**
+ * Failure code for a rejection the transport itself marked transient.
+ *
+ * `TRANSPORT` is the seam's own retryable code for a failed request that never
+ * produced an answer, which is exactly what a rotated conversation rejection is.
+ */
+export const TRANSPORT_RETRYABLE_CODE = 'TRANSPORT'
+
 export const CONTENT_UNSUPPORTED = 'CONTENT_UNSUPPORTED'
 /** Machine code for a historical tool call whose arguments are not a JSON object. */
 export const TOOL_ARGUMENTS_INVALID = 'TOOL_ARGUMENTS_INVALID'
@@ -168,6 +176,16 @@ export interface RouteProfile {
     | 'antigravity-acp'
   /** Provider-neutral code an unclassified transport failure maps to. */
   readonly fallbackErrorCode: string
+  /**
+   * The transport-classification bit this route treats as a retryable rejection.
+   *
+   * A transport that decides a failure is worth another attempt records it as
+   * bits on the message (`errorId`). Reading that verdict here keeps the
+   * projection aligned with the transport: a status-only reading of the same
+   * failure would call a 400 terminal while the transport has already prepared
+   * the next attempt's state.
+   */
+  readonly retryableErrorId?: number
   /**
    * Description of the private symbol marking a transport-resolved tool call.
    *
@@ -221,6 +239,10 @@ export const CURSOR_PROFILE = {
   provider: 'cursor',
   api: 'cursor-agent',
   fallbackErrorCode: 'CURSOR_ERROR',
+  // `Flag.Transient` from pi-ai's error flags (0x0002_0000). The transport sets it
+  // on a rejection it already rotated the conversation for, so retrying reaches a
+  // fresh wire id instead of the poisoned one.
+  retryableErrorId: 0x0002_0000,
   transportResolvedMarker: 'provider.block.cursorExecResolved',
   toolAliases: CURSOR_TOOL_ALIASES,
 } as const satisfies RouteProfile
@@ -1384,6 +1406,14 @@ function errorFinish(
   }
   if (isContextWindowExceededError(text) || /\bCONVERSATION_TOO_LONG\b/.test(text)) {
     return finishOf('error', failureOf(text, CONTEXT_WINDOW_EXCEEDED_CODE, message.errorStatus))
+  }
+  // A rejection the transport itself marked transient is retryable whatever status
+  // it arrived on: Cursor answers a poisoned conversation with a 400, and that 400
+  // is the case where re-running the step reaches a fresh wire id. The bit is the
+  // transport's verdict, so it wins over a status-only reading of the same failure.
+  const verdict = profile.retryableErrorId
+  if (verdict !== undefined && message.errorId !== undefined && (message.errorId & verdict) !== 0) {
+    return finishOf('error', failureOf(text, TRANSPORT_RETRYABLE_CODE, message.errorStatus))
   }
   return finishOf('error', failureOf(text, classifyFailure(text, message.errorStatus, profile), message.errorStatus))
 }
