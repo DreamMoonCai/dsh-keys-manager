@@ -73,7 +73,8 @@ export interface OmpDevinDiscoveredModel {
   /** `null` when the server states no window; the adapter falls back as omp does. */
   readonly contextWindow: number | null
   readonly maxTokens: number | null
-  readonly input: ('text' | 'image')[]
+  /** pi-catalog 19.6.0 widens `ModelSpec.input` to admit `'audio'`; the row projection drops it. */
+  readonly input: ('text' | 'image' | 'audio')[]
   readonly cost: ModelCost
   /** Optional in pi-ai 19.x ModelSpec; treat missing as false at row projection. */
   readonly reasoning?: boolean

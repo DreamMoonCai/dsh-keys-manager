@@ -1,11 +1,11 @@
 {
-  "ompVersion": "19.5.1",
-  "piCatalogVersion": "19.5.1",
-  "piUtilsVersion": "19.5.1",
+  "ompVersion": "19.6.0",
+  "piCatalogVersion": "19.6.0",
+  "piUtilsVersion": "19.6.0",
   "esbuildVersion": "0.28.2",
   "entry": "lib/omp-oauth/oauth.mjs",
   "moduleCount": 40,
-  "bytes": 80812,
+  "bytes": 81118,
   "shimSymbols": {
     "pi-utils": [
       "$env",
@@ -112,12 +112,12 @@
     "@oh-my-pi/pi-ai/src/registry/engine/common.ts": "sha256:9104ceebb65b3da990c558be65c387e45dcf4b13cfa3697c1c2f8d6e1f6a12ab",
     "@oh-my-pi/pi-ai/src/registry/engine/oauth-code.ts": "sha256:d826fb5f856119ae5ea436defec142ad7a8b31e43f9c69d9d702a6488976b480",
     "@oh-my-pi/pi-ai/src/error/index.ts": "sha256:44d044237ead08ee3586804fda9b7880b51c83e3bb78f3a995bd7cefa87e9aba",
-    "@oh-my-pi/pi-ai/src/error/flags.ts": "sha256:f45f47c2af253de5c4092f1c6b755a258df7a8af2171b1d393fa90a349e0ff67",
+    "@oh-my-pi/pi-ai/src/error/flags.ts": "sha256:ee9a895d1b2b84d45212bcf7dadfb731865e588f8e7a35230946c840d1897e77",
     "@oh-my-pi/pi-ai/src/error/oauth.ts": "sha256:17a915bbece5e4c1c23a2263404f90ac4193242d208ec52d8160d6db8eaa33d0",
     "@oh-my-pi/pi-ai/src/error/classes.ts": "sha256:85e0a4d6c3909db9c87a9588d4539ce76171200f1644532d714d74cffa12e08f",
     "@oh-my-pi/pi-ai/src/utils/retry-after.ts": "sha256:f56188dc8a1f006f7e9041eedf0633b87ef10c147928547fa0dde1d539a2b64d",
     "@oh-my-pi/pi-utils/src/fetch-retry.ts": "sha256:3937fb6d4dd538b4f7c95052200b0feb797b8bb2cc892fca20d4e4de33393b99",
-    "@oh-my-pi/pi-catalog/src/compat/rules.json": "sha256:7b9834b918aabf4630d7a628675da65f48579179de0b579d4ed807b371b5fa0b",
+    "@oh-my-pi/pi-catalog/src/compat/rules.json": "sha256:791ce82ab27870a4ad7308f71a64e6c0145d07459230a53d5efdd8308f7b4a9c",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/zai-coding-plan.kdl": "sha256:99dc616e0cca040a3816869633fc9e0a32696d1b5783d67597dcd847780aa18c",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/kilo.kdl": "sha256:9dc2093dd5df7d31e7e907e81657196821c246a795e7a29151ab89469ab13ebd"
   },

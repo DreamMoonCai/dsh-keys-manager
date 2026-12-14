@@ -1,8 +1,8 @@
 /**
  * Generated GitLab Duo proxy model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@19.5.1` `src/models.json` key
- * `gitlab-duo` (16 rows, sha256:f6bfdc90815f340d308e0b9450a8761036b8b212d80de023108b6c38983ce114), plus the alias → upstream id
+ * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key
+ * `gitlab-duo` (16 rows, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb), plus the alias → upstream id
  * table parsed from `src/provider-models/special.ts` and the wire per row from
  * `src/compat/rules.json` `behavior.apiRoutes`. Regenerate with
  * `pnpm -C packages/llm-omp run generate:catalog`.
@@ -23,10 +23,10 @@ import type { GitLabDuoModelRow } from '../omp.js'
 /** Provenance of {@link GITLAB_DUO_MODELS}. */
 export const GITLAB_DUO_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '19.5.1',
+  version: '19.6.0',
   file: 'src/models.json',
   key: 'gitlab-duo',
-  sourceHash: 'sha256:f6bfdc90815f340d308e0b9450a8761036b8b212d80de023108b6c38983ce114',
+  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
   rowCount: 16,
 } as const
 

@@ -10,6 +10,13 @@
  * imports here keeps the facade (and the ten providers behind it) out of the
  * graph while the copied code stays omp's own.
  *
+ * 19.6.0 adds `standardEffort` to the facade and the Factory Droid and GitLab
+ * Duo providers import it from there, so the lean copy carries it too. That body
+ * is derived from the pin rather than verbatim: the pin compares against the
+ * `Effort.Persistent` const enum member, which this package's
+ * `verbatimModuleSyntax` cannot read, so the copy compares the member's value
+ * `"persistent"` and narrows the return with a cast.
+ *
  * Nothing is reimplemented: the block between the markers is a
  * character-for-character copy of `@oh-my-pi/pi-ai/src/stream.ts`, asserted by
  * `tests/build-factory-droid.test.ts`, and both source hashes are drift-gated.
@@ -17,6 +24,7 @@
  * @module dsh-llm-omp-transports/omp-shim/pi-ai-stream-lean
  */
 import type { AnthropicOptions } from '@oh-my-pi/pi-ai/providers/anthropic'
+import type { Effort, StandardEffort } from '@oh-my-pi/pi-catalog/effort'
 import type { ToolChoice } from '@oh-my-pi/pi-ai/types'
 
 // --- BEGIN PINNED REGION (verbatim; do not edit by hand) ---------------------
@@ -41,3 +49,15 @@ export function mapAnthropicToolChoice(choice?: ToolChoice): AnthropicOptions["t
 	return undefined;
 }
 // --- END PINNED REGION ------------------------------------------------------
+
+// --- BEGIN PINNED-DERIVED REGION (19.6.0 `standardEffort`; see note above) ----
+/** Reject opt-in modes at transports and budget tables that accept only reasoning depths. */
+export function standardEffort(effort: Effort): StandardEffort;
+export function standardEffort(effort: Effort | undefined): StandardEffort | undefined;
+export function standardEffort(effort: Effort | undefined): StandardEffort | undefined {
+	// The pin compares against `Effort.Persistent`; that const enum cannot be
+	// read under this package's `verbatimModuleSyntax`, so compare its value.
+	if ((effort as string | undefined) === "persistent") throw new Error("Persistent reasoning requires a supported Codex model");
+	return effort as StandardEffort | undefined;
+}
+// --- END PINNED-DERIVED REGION ----------------------------------------------

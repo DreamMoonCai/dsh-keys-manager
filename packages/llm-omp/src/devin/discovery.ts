@@ -97,7 +97,7 @@ function toRow(spec: OmpDevinDiscoveredModel): DevinModelRow {
     baseUrl: spec.baseUrl,
     contextWindow: spec.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
     maxTokens: spec.maxTokens ?? DEFAULT_MAX_TOKENS,
-    input: [...spec.input],
+    input: spec.input.filter((modality) => modality !== 'audio'),
     cost: { ...spec.cost },
     reasoning: spec.reasoning === true,
     compat: {

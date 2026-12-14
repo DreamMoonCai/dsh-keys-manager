@@ -67,9 +67,9 @@
     "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
     "@deepseek-ai/schemastery": "~3.20.0",
-    "@oh-my-pi/pi-ai": "19.5.1",
-    "@oh-my-pi/pi-catalog": "19.5.1",
-    "@oh-my-pi/pi-utils": "19.5.1",
+    "@oh-my-pi/pi-ai": "19.6.0",
+    "@oh-my-pi/pi-catalog": "19.6.0",
+    "@oh-my-pi/pi-utils": "19.6.0",
     "esbuild": "^0.28.2"
   }
 }
