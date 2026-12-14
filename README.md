@@ -5,7 +5,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-keys-manager)](https://www.npmjs.com/package/dsh-keys-manager)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933)](https://www.npmjs.com/package/dsh-keys-manager)
-[![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.1-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
 
 **English** | [简体中文](README.zh-CN.md)
 
