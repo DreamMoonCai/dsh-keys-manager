@@ -1,5 +1,5 @@
 /**
- * Node stand-ins for the `@oh-my-pi/pi-utils` surface the omp Cursor transport
+ * Node stand-ins for the `@oh-my-pi/pi-utils` surface the omp transports
  * graph imports.
  *
  * omp ships TypeScript sources that import a Bun-oriented utility package; the
@@ -25,6 +25,17 @@ import {
 // Reached by the Devin discovery graph when it names a server-declared model
 // family; omp's own implementation, since a slug is an id the server answers to.
 export { slugify } from '@oh-my-pi/pi-utils/slugify'
+// 19.4.x error graph: re-export omp's own helpers (not reimplemented).
+export { asRecord, errorMessage } from '@oh-my-pi/pi-utils/type-guards'
+export { formatBytes, formatDuration } from '@oh-my-pi/pi-utils/format'
+export { tryParseJson } from '@oh-my-pi/pi-utils/json'
+export { readBoundedBody } from '@oh-my-pi/pi-utils/bounded-json'
+// 19.4.9 pi-ai error graph imports these fetch-retry helpers through the shim.
+export { isTransientErrnoCode, hasTransientErrnoCode } from '@oh-my-pi/pi-utils/fetch-retry'
+// 19.4.10 pi-ai/pi-catalog protobuf and devin wire import these byte helpers through the shim.
+export { isArrayBufferBacked, asUnsharedBytes } from '@oh-my-pi/pi-utils/bytes'
+// 19.6 Cursor provider imports the interactive prompt helpers through the shim.
+export * as prompt from '@oh-my-pi/pi-utils/prompt'
 
 /** Environment accessor omp reads as a record (`$env.KEY`). */
 export const $env: Record<string, string | undefined> = new Proxy(
@@ -68,7 +79,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** omp's per-agent state directory; unused by the cursor transport paths we build. */
+/** omp's per-agent state directory; unused by the transport paths this package builds. */
 export function getAgentDir(): string {
   return process.env.OMP_AGENT_DIR ?? process.cwd()
 }
@@ -147,7 +158,7 @@ export function escapeXmlText(text: string): string {
  * Parse JSON that may be truncated mid-stream.
  *
  * The real omp parser (tolerant lexer + relaxed tree builder) is re-exported
- * through a named binding rather than approximated: Cursor's `mcpArgs` frames
+ * through a named binding rather than approximated: the transport's `mcpArgs` frames
  * carry argument maps whose values this must decode, and a strict parse plus
  * `undefined` would turn an LLM-malformed argument into a silently missing tool
  * argument. The build lets this one import reach the installed
@@ -158,7 +169,7 @@ export function escapeXmlText(text: string): string {
 export const parseJsonWithRepair = realParseJsonWithRepair
 
 /**
- * Throttled streaming parse used on Cursor's tool-argument hot path.
+ * Throttled streaming parse used on the tool-argument hot path.
  *
  * The real implementation's geometric gate (re-parse only after the buffer
  * grows by `len / 32`, floored at 256 bytes) is what keeps a long argument

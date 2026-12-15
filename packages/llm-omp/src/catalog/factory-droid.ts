@@ -1,8 +1,8 @@
 /**
  * Generated Factory Droid model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@18.20.3` `src/compat/rules.json`
- * `providers.factory-droid.seed.models` (77 rows, sha256:a57fc8211f97a1f35acf5943a2a6a9821b2c34c13a9d2becb1e243c6a248ca07).
+ * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/compat/rules.json`
+ * `providers.factory-droid.seed.models` (84 rows, sha256:791ce82ab27870a4ad7308f71a64e6c0145d07459230a53d5efdd8308f7b4a9c).
  * Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
  *
  * The rows live in the KDL compat registry because the pinned `models.json`
@@ -22,11 +22,11 @@ import type { FactoryDroidModelRow } from '../omp.js'
 /** Provenance of {@link FACTORY_DROID_MODELS}. */
 export const FACTORY_DROID_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '18.20.3',
+  version: '19.6.0',
   file: 'src/compat/rules.json',
   key: 'factory-droid',
-  sourceHash: 'sha256:a57fc8211f97a1f35acf5943a2a6a9821b2c34c13a9d2becb1e243c6a248ca07',
-  rowCount: 77,
+  sourceHash: 'sha256:791ce82ab27870a4ad7308f71a64e6c0145d07459230a53d5efdd8308f7b4a9c',
+  rowCount: 84,
 } as const
 
 /** Every Factory Droid model the pinned registry seed declares, sorted by id. */
@@ -109,6 +109,25 @@ export const FACTORY_DROID_MODELS: readonly FactoryDroidModelRow[] = [
   {
     "id": "claude-fable-5.1",
     "name": "Fable 5.1",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "contextWindow": 867000,
+    "maxTokens": 128000
+  },
+  {
+    "id": "claude-fable-5.2",
+    "name": "Fable 5.2",
     "api": "factory-droid-agent",
     "provider": "factory-droid",
     "input": [
@@ -651,6 +670,63 @@ export const FACTORY_DROID_MODELS: readonly FactoryDroidModelRow[] = [
     },
     "reasoning": true,
     "contextWindow": 934464,
+    "maxTokens": 65536
+  },
+  {
+    "id": "gemini-4-carbon",
+    "name": "Gemini 4 Carbon",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "contextWindow": 934464,
+    "maxTokens": 65536
+  },
+  {
+    "id": "gemini-4-hydrogen",
+    "name": "Gemini 4 Hydrogen",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "contextWindow": 1000000,
+    "maxTokens": 65536
+  },
+  {
+    "id": "gemini-4-neon",
+    "name": "Gemini 4 Neon",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "contextWindow": 1048576,
     "maxTokens": 65536
   },
   {
@@ -1198,6 +1274,40 @@ export const FACTORY_DROID_MODELS: readonly FactoryDroidModelRow[] = [
     "reasoning": false
   },
   {
+    "id": "gpt-image-2.6-flare",
+    "name": "GPT Image 2.6 Flare",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": false
+  },
+  {
+    "id": "gpt-image-2.6-sunburst",
+    "name": "GPT Image 2.6",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": false
+  },
+  {
     "id": "grok-4.5",
     "name": "Grok 4.5",
     "api": "factory-droid-agent",
@@ -1291,6 +1401,25 @@ export const FACTORY_DROID_MODELS: readonly FactoryDroidModelRow[] = [
     "reasoning": true,
     "contextWindow": 196608,
     "maxTokens": 65536
+  },
+  {
+    "id": "kimi-k3.1-pro",
+    "name": "Kimi K3.1 Pro",
+    "api": "factory-droid-agent",
+    "provider": "factory-droid",
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "contextWindow": 868928,
+    "maxTokens": 131072
   },
   {
     "id": "minimax-m2.7",
@@ -1391,7 +1520,8 @@ export const FACTORY_DROID_MODELS: readonly FactoryDroidModelRow[] = [
     "api": "factory-droid-agent",
     "provider": "factory-droid",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "cost": {
       "input": 0,

@@ -4,7 +4,7 @@
  * The flow copies the pinned rule: PKCE S256, the `api` scope, GitLab's VS Code
  * OAuth client and a **manual-only** `vscode://` callback (no listener, the human
  * pastes the URL), with the `expires_in`/`created_at` arithmetic and the 5-minute
- * skew. The resolver is Cursor-shaped, and its one route-specific obligation is
+ * skew. Its one route-specific obligation is
  * that a refresh **echoes the `vscode` redirect** — the rule's `refresh` params
  * declare it, and GitLab rejects a refresh without it.
  *
@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createServer } from 'node:http'
 
-import type { StoredCredentialRecord } from '../src/cursor/credentials.js'
+import type { StoredCredentialRecord } from '../src/transport/credentials.js'
 import { startCallbackListener } from '../src/google/callback-listener.js'
 import {
   GITLAB_DUO_AGENT_AUTH,
@@ -39,7 +39,7 @@ import {
   readGitLabGrant,
 } from '../src/gitlab/credentials.js'
 import { gitlabDuoAgentAuthorizationFlow, gitlabDuoAuthorizationFlow } from '../src/index.js'
-import type { CredentialRecordsLike } from '../src/cursor/credentials.js'
+import type { CredentialRecordsLike } from '../src/transport/credentials.js'
 
 const NOW = 1_700_000_000_000
 

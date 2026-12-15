@@ -1,49 +1,38 @@
 /**
  * Projection between the DSH llm seam and the omp transports.
  *
- * Both routes share one engine: the request builder differs only in the
- * transport identity, which request knobs the wire carries, and the
- * external-executor claim (Cursor's agent protocol has one, Devin's chat stream
- * does not); the event projection differs only in a {@link RouteProfile}. The
- * route-specific pieces are data, not a second implementation:
+ * Every route shares one engine: the request builders differ only in the
+ * transport identity and which request knobs the wire carries; the event
+ * projection differs only in a {@link RouteProfile}. The route-specific pieces
+ * are data, not a second implementation:
  *
- * - {@link projectRequest} turns one assembled `GenerateOptions` into the
+ * - Each `project<Route>Request` turns one assembled `GenerateOptions` into the
  *   transport's three arguments (model, context, options): the one-shot
- *   `system` argument and a leading run of system messages move to Cursor's
- *   rule slot, history keeps text, reasoning, tool calls and tool results, the
- *   active tool declarations become MCP tool definitions, and the selected
- *   reasoning effort becomes the routed wire model id.
+ *   `system` argument and a leading run of system messages move to the route's
+ *   system slot, history keeps text, reasoning, tool calls and tool results,
+ *   the active tool declarations become MCP tool definitions, and a selected
+ *   reasoning effort is routed or refused per the route.
  * - {@link projectEvents} turns the transport's `AssistantMessageEvent` stream
  *   into `StreamChunk`s. Block indexes stay omp's `contentIndex`, as the
  *   reference pi-ai adapter does, and failures arrive as a terminal `finish`
  *   (usage first) rather than as throws, matching omp's in-band error style.
  *
- * Tool execution stays on DSH's side. Cursor's server drives execution over its
- * exec channel, so the transport runs in external-executor mode: an unhandled
- * MCP call is emitted as an unresolved tool call and answered with a handoff,
- * then DSH's loop runs the tool and the next request replays the result from
- * `toolHistory`/`tool` messages. The adapter never executes a tool itself, and
- * it never hands off a call the transport already answered: a native exec frame
- * (read/shell/write/delete/grep/ls/diagnostics/todo, ...) is synthesized as a
- * tool call the transport has settled, so it is filtered out of the stream —
- * otherwise DSH would run it a second time or fail it as an unknown tool.
+ * Tool execution stays on DSH's side: an unhandled tool call reaches DSH's
+ * loop, and the next request replays the result from `toolHistory`/`tool`
+ * messages. The adapter never executes a tool itself.
  *
- * Scope: this plan's Task 1 carries text, reasoning, tool calls and tool
- * results. Images and files are refused with a typed `LlmError` instead of
- * being dropped, so an unsupported turn fails loudly and names the limit. The
- * same rule covers genuinely unsupported content: a reasoning effort the model
- * does not advertise and a system message that is not part of the leading
- * prompt are refused by name rather than silently dropped or reordered.
+ * Scope: text, reasoning, tool calls and tool results are carried. Images and
+ * files are refused with a typed `LlmError` instead of being dropped, so an
+ * unsupported turn fails loudly and names the limit. The same rule covers
+ * genuinely unsupported content: a reasoning effort the model does not
+ * advertise and a system message that is not part of the leading prompt are
+ * refused by name rather than silently dropped or reordered.
  *
- * Request knobs are not content, and this route ignores them. Cursor's agent
- * protocol has no field for an output cap, a sampling temperature, stop
- * sequences or an auxiliary-call purpose, so those `GenerateOptions` fields are
- * advisory here: they never reach the transport and never fail the call. DSH
- * sets `purpose` on every compaction (`dsh-compaction-basic`) and session-title
+ * Request knobs are not content: each route forwards only the knobs its wire
+ * carries and ignores the rest, so they never fail the call. DSH sets
+ * `purpose` on every compaction (`dsh-compaction-basic`) and session-title
  * (`dsh-session-title-llm`) request and forwards a configured `maxTokens` with
- * the compaction one, so refusing either would buy nothing the wire can carry;
- * Cursor enforces the catalog `maxTokens` limit server-side, from the model
- * object this projection already sends.
+ * the compaction one, so refusing either would buy nothing the wire can carry.
  *
  * `toolHistory` is consumed but cannot be replayed: the transport advertises one
  * declaration set per request (MCP definitions) and its history carries no
@@ -53,15 +42,12 @@
  * refused — without that, a session that ever changed tools could not use this
  * route at all.
  *
- * Public surface, deliberately wider than "a profile type and one function":
- * {@link RouteProfile} is the route-record type, and each route record
- * ({@link CURSOR_PROFILE}, {@link DEVIN_PROFILE},
- * {@link GOOGLE_GEMINI_CLI_PROFILE}, {@link GOOGLE_ANTIGRAVITY_PROFILE}) is
- * exported beside its projection function, together with that function's
- * return contract ({@link ProjectedRequest}, {@link ProjectedDevinRequest},
- * {@link ProjectedGoogleRequest}). The adapter takes a route record instead of
- * branching on the provider id, so the records are this package's route-record
- * convention, not incidental exports.
+ * Public surface: {@link RouteProfile} is the route-record type, and each
+ * route record ({@link DEVIN_PROFILE}, …) is exported beside its projection
+ * function, together with that function's return contract
+ * ({@link ProjectedDevinRequest}, …). The adapter takes a route record instead
+ * of branching on the provider id, so the records are this package's
+ * route-record convention, not incidental exports.
  *
  * @module dsh-llm-omp-transports/projection
  */
@@ -108,9 +94,6 @@ import type {
   OmpGitLabDuoModel,
   OmpGitLabDuoOptions,
   OmpGitLabDuoWorkflowOptions,
-  OmpGoogleModel,
-  OmpGoogleOptions,
-  OmpGoogleThinking,
   OmpHistoryMessage,
   OmpTool,
   OmpToolCallBlock,
@@ -150,10 +133,8 @@ type FinishChunk = Extract<StreamChunk, { type: 'finish' }>
 /**
  * The route-specific facts of the shared projection.
  *
- * This replaces the module constants the Cursor-only projection carried: the
- * transport identity, the provider-neutral code a transport failure falls back
- * to, and the private mark a transport leaves on a call it answered itself.
- * `devin` has no such mark — every tool call its transport emits is DSH's.
+ * The transport identity, and the provider-neutral code a transport failure
+ * falls back to.
  */
 export interface RouteProfile {
   /** Provider route id: history identity and the label inside error messages. */
@@ -163,7 +144,6 @@ export interface RouteProfile {
     | 'factory-droid'
     | 'gitlab-duo'
     | 'gitlab-duo-agent'
-    | 'google-gemini-cli'
     | 'antigravity-cli'
   /** omp's `Api` for the route. */
   readonly api:
@@ -172,7 +152,6 @@ export interface RouteProfile {
     | 'factory-droid-agent'
     | 'gitlab-duo-agent'
     | 'gitlab-duo'
-    | 'google-gemini-cli'
     | 'antigravity-acp'
   /** Provider-neutral code an unclassified transport failure maps to. */
   readonly fallbackErrorCode: string
@@ -249,9 +228,6 @@ export const CURSOR_PROFILE = {
 
 /**
  * The Devin route's projection facts.
- *
- * No marker: its transport emits `deltaToolCalls` as plain calls and finishes
- * the turn `toolUse`, so DSH's tool loop is the native mode here.
  */
 export const DEVIN_PROFILE = {
   provider: 'devin',
@@ -262,9 +238,9 @@ export const DEVIN_PROFILE = {
 /**
  * The Factory Droid route's projection facts.
  *
- * No marker: the transport emits plain tool calls and finishes the turn
- * `toolUse`, so DSH's own tool loop is the native mode (no exec channel, no
- * `externalToolExecutor` — `FactoryDroidOptions` has no such field).
+ * The transport emits plain tool calls and finishes the turn `toolUse`, so
+ * DSH's own tool loop is the native mode (`externalToolExecutor` is never sent
+ * — `FactoryDroidOptions` has no such field).
  */
 export const FACTORY_DROID_PROFILE = {
   provider: 'factory-droid',
@@ -275,8 +251,8 @@ export const FACTORY_DROID_PROFILE = {
 /**
  * The GitLab Duo proxy route's projection facts.
  *
- * No marker: the proxy delegates to the three generic transports, whose tool
- * calls are plain and finish `toolUse` — DSH's own loop executes them.
+ * The proxy delegates to the three generic transports, whose tool calls are
+ * plain and finish `toolUse` — DSH's own loop executes them.
  */
 export const GITLAB_DUO_PROFILE = {
   provider: 'gitlab-duo',
@@ -287,35 +263,15 @@ export const GITLAB_DUO_PROFILE = {
 /**
  * The GitLab Duo agent route's projection facts.
  *
- * No marker: the server-side workflow loop yields at every tool call with the
- * same plain event shape, so the call is DSH's to execute. No external executor
- * and no wire model id either — the transport drives the workflow, and the row's
- * id is its `selectedModelIdentifier`.
+ * The server-side workflow loop yields at every tool call with the same plain
+ * event shape, so the call is DSH's to execute. No wire model id either — the
+ * transport drives the workflow, and the row's id is its `selectedModelIdentifier`.
  */
 export const GITLAB_DUO_AGENT_PROFILE = {
   provider: 'gitlab-duo-agent',
   api: 'gitlab-duo-agent',
   fallbackErrorCode: 'PROVIDER_ERROR',
 } as const satisfies RouteProfile
-
-/**
- * The Google routes' projection facts.
- *
- * The route carries `api: 'google-gemini-cli'`. No transport-resolved marker —
- * the provider emits tool calls for DSH's own loop, so every call in the stream
- * is DSH's.
- */
-export interface GoogleRouteProfile extends RouteProfile {
-  readonly provider: 'google-gemini-cli'
-  readonly api: 'google-gemini-cli'
-}
-
-/** The Gemini CLI route's projection facts. */
-export const GOOGLE_GEMINI_CLI_PROFILE = {
-  provider: 'google-gemini-cli',
-  api: 'google-gemini-cli',
-  fallbackErrorCode: 'PROVIDER_ERROR',
-} as const satisfies GoogleRouteProfile
 
 /** The Antigravity CLI (ACP) route's projection facts: the CLI owns the transport. */
 export const ANTIGRAVITY_CLI_PROFILE = {
@@ -333,17 +289,6 @@ const EMPTY_USAGE: OmpUsage = Object.freeze({
   totalTokens: 0,
 })
 
-/** The Cursor request projection's three positional transport arguments. */
-export interface ProjectedRequest {
-  readonly model: OmpCursorModel
-  readonly context: OmpContext
-  /**
-   * Transport options without the credential. The adapter resolves the token
-   * only for a request the projection accepted, then injects `apiKey`.
-   */
-  readonly options: Omit<OmpCursorOptions, 'apiKey'> & { readonly apiKey?: string }
-}
-
 /** The Devin request projection's three positional transport arguments. */
 export interface ProjectedDevinRequest {
   readonly model: OmpDevinModel
@@ -353,6 +298,17 @@ export interface ProjectedDevinRequest {
    * only for a request the projection accepted, then injects `apiKey`.
    */
   readonly options: Omit<OmpDevinOptions, 'apiKey'> & { readonly apiKey?: string }
+}
+
+/** The Cursor request projection's three positional transport arguments. */
+export interface ProjectedRequest {
+  readonly model: OmpCursorModel
+  readonly context: OmpContext
+  /**
+   * Transport options without the credential. The adapter resolves the token
+   * only for a request the projection accepted, then injects `apiKey`.
+   */
+  readonly options: Omit<OmpCursorOptions, 'apiKey'> & { readonly apiKey?: string }
 }
 
 /**
@@ -412,8 +368,8 @@ export function projectRequest(
  *
  * Devin is a chat stream, not an agent protocol: it has no external-executor
  * handoff, so that option is never sent and DSH's tool loop is the native mode.
- * The wire does carry the request knobs Cursor cannot (`maxTokens`,
- * `temperature`, `stopSequences`), so those are forwarded instead of ignored.
+ * The wire carries the request knobs (`maxTokens`, `temperature`,
+ * `stopSequences`), so those are forwarded instead of ignored.
  * No `wireModelId`: the pinned catalog has no `thinking` rows, so any requested
  * effort is refused rather than routed.
  *
@@ -654,78 +610,6 @@ export function projectGitLabDuoAgentRequest(
   }
 }
 
-/** The Google request projection's three positional transport arguments. */
-export interface ProjectedGoogleRequest {
-  readonly model: OmpGoogleModel
-  readonly context: OmpContext
-  /**
-   * Transport options without the credential. The adapter resolves the token
-   * only for a request the projection accepted, then injects `apiKey`.
-   */
-  readonly options: Omit<OmpGoogleOptions, 'apiKey'> & { readonly apiKey?: string }
-}
-
-/**
- * Per-effort thinking budgets omp falls back to when a row pins none
- * (`@oh-my-pi/pi-ai@18.12.3` `src/stream.ts` `GOOGLE_THINKING`).
- */
-const GOOGLE_THINKING: Readonly<Record<string, number>> = {
-  minimal: 1024,
-  low: 4096,
-  medium: 8192,
-  high: 16384,
-  xhigh: 24575,
-  max: 32768,
-}
-
-/** Fallback output cap when the caller sets none (omp's `OUTPUT_CAP_WHEN_UNKNOWN`). */
-const OUTPUT_CAP_WHEN_UNKNOWN = 64_000
-
-/** Output tokens kept free of the thinking budget (omp's `MIN_OUTPUT_TOKENS`). */
-const MIN_OUTPUT_TOKENS = 1024
-
-/** One Google request's thinking-derived wire fields. */
-interface GoogleWireRoute {
-  /** `requestModelId ?? id`, routed through `effortRouting` for collapsed tiers. */
-  readonly requestModelId: string
-  readonly thinking: OmpGoogleThinking
-  /** Output cap to send; absent means the transport's own default. */
-  readonly maxTokens?: number
-}
-
-/**
- * Project one DSH request onto the omp Google transport's arguments.
- *
- * The Cloud Code Assist wire carries both routes' requests, so one projection
- * serves them: the profile only supplies the route id the model object and the
- * error wording name.
- *
- * Thinking is the one place where the two Google families differ, and the
- * selected effort decides the shape:
- *
- * - `google-level` rows (Gemini 3+) send `thinkingConfig.thinkingLevel`;
- * - `budget` rows (Gemini 2.x, the Anthropic-shaped Antigravity rows) send a
- *   token budget, taken from the row's `effortBudgets` or omp's per-effort
- *   table, with the output cap grown by the budget exactly as omp does — Cloud
- *   Code Assist's `maxOutputTokens` includes the thinking tokens, so forwarding
- *   the caller's cap unchanged would let thinking eat the answer.
- * - a row with `requiresEffort` has no thinking-off wire form upstream, so a
- *   request that selects no effort is refused instead of sending a config the
- *   server rejects.
- *
- * @param row - catalog row for the requested model.
- * @param profile - the Google route being projected.
- * @param options - the assembled DSH request.
- * @param accessToken - the structured credential JSON already resolved for this
- *   call; omit it to project before the credential is read.
- * @returns the transport arguments, ready to hand to `streamGoogleGeminiCli`.
- * @throws LlmError with {@link CONTENT_UNSUPPORTED} for content kinds this route
- *   cannot send, and for a system message that is not part of the leading prompt.
- * @throws LlmError with {@link TOOL_ARGUMENTS_INVALID} for a historical tool call
- *   whose arguments are not a JSON object.
- * @throws LlmError with {@link UNSUPPORTED_REASONING_EFFORT} for an effort the
- *   model does not advertise, and for no effort on a `requiresEffort` row.
- */
 /** The ACP request projection's three positional transport arguments. */
 export interface ProjectedAntigravityCliRequest {
   readonly model: OmpAntigravityCliModel
@@ -772,139 +656,6 @@ export function projectAntigravityCliRequest(
       cwd,
     },
   }
-}
-
-export function projectGoogleRequest(
-  row: GoogleModelRow,
-  profile: GoogleRouteProfile,
-  options: GenerateOptions<string>,
-  accessToken?: string,
-): ProjectedGoogleRequest {
-  const wire = googleWireRoute(row, options)
-  const context = projectContext(profile, options)
-  return {
-    model: { api: profile.api, provider: profile.provider, ...row },
-    context,
-    options: {
-      ...(accessToken !== undefined ? { apiKey: accessToken } : {}),
-      ...(options.signal !== undefined ? { signal: options.signal } : {}),
-      // The Cloud Code Assist envelope has its own `sessionId`, which the
-      // provider fills from the option when present.
-      ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
-      ...(wire.maxTokens !== undefined ? { maxTokens: wire.maxTokens } : {}),
-      ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
-      requestModelId: wire.requestModelId,
-      thinking: wire.thinking,
-      // The vendor `user-agent` is the client identity here; attribution is
-      // filled only where the request left it absent.
-      fetch: attributionPreservingFetch,
-    },
-  }
-}
-
-/**
- * Resolve the thinking fields for one Google request.
- *
- * @param row - catalog row whose `thinking` describes the advertised efforts.
- * @param options - the assembled request, for the effort and the output cap.
- * @returns the wire model id, the thinking config and the capped output budget.
- * @throws LlmError with {@link UNSUPPORTED_REASONING_EFFORT} for an unadvertised
- *   effort, and for no effort on a row that requires one.
- */
-function googleWireRoute(row: GoogleModelRow, options: GenerateOptions<string>): GoogleWireRoute {
-  const effort = options.reasoningEffort
-  const thinking = row.thinking
-  if (effort !== undefined && (thinking === undefined || !thinking.efforts.includes(effort))) {
-    throw new LlmError(
-      `llm-omp-transports: google model "${row.id}" does not advertise reasoning effort "${effort}"`,
-      UNSUPPORTED_REASONING_EFFORT,
-    )
-  }
-  if (effort === undefined) {
-    // A mandatory-reasoning row has no thinking-off form: Cloud Code Assist
-    // re-applies the baked default or rejects the request, so guessing here
-    // would decide the user's effort for them.
-    if (thinking?.requiresEffort === true) {
-      throw new LlmError(
-        `llm-omp-transports: google model "${row.id}" requires an explicit reasoning effort (${thinking.efforts.join(', ')})`,
-        UNSUPPORTED_REASONING_EFFORT,
-      )
-    }
-    // Thinking off is not the same as capping off: the caller's budget still
-    // travels, untouched by a thinking budget the row will not spend.
-    return {
-      requestModelId: googleWireModelId(row, undefined),
-      thinking: googleThinkingOff(row),
-      ...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
-    }
-  }
-  const requestModelId = googleWireModelId(row, effort)
-  if (thinking?.mode === 'google-level') {
-    return {
-      requestModelId,
-      thinking: { enabled: true, level: googleThinkingLevel(row, effort) },
-      ...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
-    }
-  }
-  const budget = thinking?.effortBudgets?.[effort] ?? GOOGLE_THINKING[effort] ?? 0
-  const maxTokens = Math.min((options.maxTokens ?? OUTPUT_CAP_WHEN_UNKNOWN) + budget, row.maxTokens)
-  // omp's clamp: when the row's own cap cannot hold the budget plus a minimal
-  // answer, the budget shrinks; at zero it falls back to the thinking-off form.
-  const effective = maxTokens <= budget ? Math.max(0, maxTokens - MIN_OUTPUT_TOKENS) : budget
-  if (effective <= 0) {
-    return {
-      requestModelId,
-      thinking: googleThinkingOff(row),
-      ...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
-    }
-  }
-  return { requestModelId, thinking: { enabled: true, budgetTokens: effective }, maxTokens }
-}
-
-/**
- * The thinking-off config for one row.
- *
- * `suppressWhenOff` rows need the suppression spelled out: CCA re-applies the
- * per-id baked server default when `thinkingConfig` is omitted, so the switch
- * only takes effect as an explicit minimal level or a zero budget.
- */
-function googleThinkingOff(row: GoogleModelRow): OmpGoogleThinking {
-  if (row.reasoning && row.thinking?.suppressWhenOff === true) {
-    return {
-      enabled: false,
-      suppress: row.thinking.mode === 'google-level' ? { level: 'MINIMAL' } : { budget: 0 },
-    }
-  }
-  return { enabled: false }
-}
-
-/**
- * Map a selected effort onto Google's `thinkingLevel` enum.
- *
- * Mirrors omp's `mapEffortToGoogleThinkingLevel`: a collapsed family that
- * routes `minimal` onto the same wire id as `low` must send `LOW`, because
- * Cloud Code Assist rejects `MINIMAL` on those `-low` SKUs; `xhigh`/`max`
- * collapse onto `HIGH` (the wire has no finer tier).
- */
-function googleThinkingLevel(row: GoogleModelRow, effort: string): 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' {
-  if (effort === 'minimal') {
-    const routing = row.thinking?.effortRouting
-    return routing?.minimal !== undefined && routing.minimal === routing.low ? 'LOW' : 'MINIMAL'
-  }
-  if (effort === 'low') return 'LOW'
-  if (effort === 'medium') return 'MEDIUM'
-  return 'HIGH'
-}
-
-/**
- * The wire model id for one effort: the routed tier, else the row's pinned id.
- *
- * Mirrors omp's `resolveWireModelId`: an effort with no routing entry (and
- * thinking off) sends `requestModelId ?? id`, which is exactly what the
- * transport itself falls back to.
- */
-function googleWireModelId(row: GoogleModelRow, effort: string | undefined): string {
-  return row.thinking?.effortRouting?.[effort ?? 'off'] ?? row.requestModelId ?? row.id
 }
 
 /**
@@ -962,22 +713,16 @@ function projectContext(
 }
 
 /**
- * Project the request's active tool declarations onto Cursor's MCP tool list.
+ * Project the request's active tool declarations onto the transport's MCP tool list.
  *
  * `options.tools` is authoritative: DSH already folds `toolHistory` into it for
- * a route that declares no update mode, and Cursor's wire advertises one
- * declaration set per request with no way to replay an update. `deferLoading`
- * is dropped because Cursor has no deferred-loading concept; a deferred tool
- * must be callable from this route's first request or it never becomes usable.
- * A name in the profile's alias set is advertised as `dsh_<name>`; description
- * and parameters travel unchanged. A DSH tool that already carries an alias
- * name is refused: the alias maps back to the native name on the event stream,
- * so the two declarations cannot coexist.
+ * a route that declares no update mode, and the wire advertises one declaration
+ * set per request with no way to replay an update. `deferLoading` is dropped; a
+ * deferred tool must be callable from this route's first request or it never
+ * becomes usable. Description and parameters travel unchanged.
  * @param options - the assembled request.
  * @param profile - the route being projected.
  * @returns the declarations in request order, or `undefined` when none are active.
- * @throws LlmError with {@link TOOL_ALIAS_COLLISION} when a declared name is
- *   already reserved for an alias.
  */
 function projectTools(options: GenerateOptions<string>, profile: RouteProfile): readonly OmpTool[] | undefined {
   if (options.tools === undefined || options.tools.length === 0) return undefined
@@ -1091,20 +836,15 @@ function plainContent(
  * Map one DSH assistant message to an omp history step.
  *
  * The model id and the transport identity stay the ones that produced the
- * message. The transport's K3 checks (`canReplayCursorThinking`,
- * `assertCursorKimiK3HistoryReplayable`) trust `api`/`provider`/`model`, so a
- * turn from another route keeps its real provider: claiming the Cursor identity
- * for it would let foreign reasoning be replayed as native thinking. Only
- * history this route produced carries the Cursor identity.
+ * message: the transport trusts `api`/`provider`/`model` when it decides how to
+ * replay history, so a turn from another route keeps its real provider, and
+ * only history this route produced carries the route identity.
  *
- * Reasoning from another provider is dropped rather than forwarded: it is not
- * Cursor-signed, the transport replays reasoning only for such history, and for
- * a K3 target the mismatched identity makes it refuse the history outright.
+ * Reasoning from another provider is dropped rather than forwarded: the
+ * transport replays reasoning only for history it can vouch for.
  *
  * Tool calls keep their provider-issued id so the transport can pair the
- * replayed call with the `toolResult` step that answers it. A name the route
- * aliases is replayed under its alias, so the declaration the request
- * advertises and the call the server saw agree.
+ * replayed call with the `toolResult` step that answers it.
  */
 function historyAssistant(
   message: DshAssistantMessage,
@@ -1167,7 +907,7 @@ function historyToolResult(
   }
 }
 
-/** Parse a historical tool call's raw JSON arguments into Cursor's object shape. */
+/** Parse a historical tool call's raw JSON arguments into the transport's object shape. */
 function toolArguments(block: ToolCallBlock): Readonly<Record<string, unknown>> {
   if (block.arguments.trim().length === 0) return {}
   let value: unknown
@@ -1211,9 +951,8 @@ function unsupportedContent(kind: string, role: string, profile: RouteProfile): 
  * Translate one omp event stream into DSH chunks.
  *
  * The stream shape is omp's `AssistantMessageEvent` on both routes; the profile
- * supplies the route identity inside messages, the code an unclassified
- * failure falls back to, and (Cursor only) the marker of a call the transport
- * already answered.
+ * supplies the route identity inside messages and the code an unclassified
+ * failure falls back to.
  *
  * Known-but-unsupported events (images) throw a typed error; an unknown event
  * kind throws {@link UNKNOWN_EVENT} rather than being skipped. A tool-call
@@ -1224,15 +963,15 @@ function unsupportedContent(kind: string, role: string, profile: RouteProfile): 
  * @param events - the transport's event stream for one turn.
  * @param signal - caller cancellation; an abort that races a provider error
  *   classifies that error as an aborted finish, as the seam expects.
- * @param profile - route facts; defaults to the shipped Cursor route.
+ * @param profile - the route's facts.
  * @returns chunks ending with `usage` then `finish`.
  * @throws LlmError for unsupported or unrecognized events, a tool-call event
  *   without its call block, and when the source ends without a terminal event.
  */
 export async function* projectEvents(
   events: AsyncIterable<OmpAssistantMessageEvent>,
+  profile: RouteProfile,
   signal?: AbortSignal,
-  profile: RouteProfile = CURSOR_PROFILE,
 ): AsyncGenerator<StreamChunk> {
   for await (const event of events) {
     switch (event.type) {
@@ -1351,10 +1090,7 @@ function toolCallOf(
  *
  * The transport leaves `stopReason` at its default `stop` for an external
  * handoff — the agent loop, not the provider, decides the turn ends on a tool
- * call — so the assembled content is what identifies a tool-call finish. Calls
- * the transport answered itself were never streamed to DSH, so they cannot be
- * what makes the turn a tool-call turn; a turn whose only content is such calls
- * still happened, so it finishes `stop` instead of the empty-response error.
+ * call — so the assembled content is what identifies a tool-call finish.
  * @param message - the assembled assistant message.
  * @param reason - the terminal event's own reason.
  * @returns the mapped finish chunk.
@@ -1374,7 +1110,7 @@ function doneFinish(
       block => block.type !== 'toolCall' || !isTransportResolved(block, profile),
     )
     if (visible.some(block => block.type === 'toolCall')) return finishOf('tool-calls')
-    if (visible.length === 0 && message.content.length === 0) {
+    if (message.content.length === 0) {
       return finishOf('error', {
         message: `llm-omp-transports: ${profile.provider} model "${message.model}" completed the turn with no content`,
         code: EMPTY_RESPONSE_CODE,
@@ -1449,8 +1185,8 @@ function failureOf(message: string, code: string, status: number | undefined): L
 /**
  * Classify a transport failure into the seam's provider-neutral code vocabulary.
  *
- * omp's provider error names arrive in the message (Cursor's transport prefixes
- * them with `Cursor`), and the transport also records the HTTP status it
+ * omp's provider error names arrive in the message, and the transport also
+ * records the HTTP status it
  * derived. Status wins because it is the transport's own classification; the
  * profile supplies the unclassified fallback.
  */
@@ -1470,7 +1206,7 @@ function classifyFailure(message: string, status: number | undefined, profile: R
 /**
  * Map omp usage to the seam's disjoint counters.
  *
- * `input` is already uncached on the Cursor path (the transport subtracts cache
+ * `input` is already uncached by the transport (it subtracts cache
  * reads and writes from the prompt total), cache fields appear only when non-zero
  * (omp reports zeros, not absence), and the aggregate total is derived from the
  * disjoint buckets so a mid-turn estimate that omitted cache tokens cannot

@@ -13,22 +13,33 @@ nodeLinker: hoisted
 allowBuilds:
   esbuild: true
 # Required, not machine-local: pnpm's release-age policy rejects the exact
-# @oh-my-pi 18.20.3 pins while they are still fresh, and these are the pins the
+# @oh-my-pi 19.5.1 pins while they are still fresh, and these are the pins the
 # omp transport is built against. Remove only by bumping to ages that pass.
 # Exact versions only; the @deepseek-ai/* DSH cohort needs no rows while it
 # resolves under the configured policy, so re-add them only if a later bump
 # trips it again.
 minimumReleaseAgeExclude:
-  - '@oh-my-pi/omptype@18.20.3'
-  - '@oh-my-pi/pi-ai@18.20.3'
-  - '@oh-my-pi/pi-catalog@18.20.3'
-  - '@oh-my-pi/pi-natives-darwin-arm64@18.20.3'
-  - '@oh-my-pi/pi-natives-darwin-x64@18.20.3'
-  - '@oh-my-pi/pi-natives-linux-arm64@18.20.3'
-  - '@oh-my-pi/pi-natives-linux-x64@18.20.3'
-  - '@oh-my-pi/pi-natives-win32-arm64@18.20.3'
-  - '@oh-my-pi/pi-natives-win32-x64@18.20.3'
-  - '@oh-my-pi/pi-natives@18.20.3'
-  - '@oh-my-pi/pi-utils@18.20.3'
-  - '@oh-my-pi/pi-wire@18.20.3'
-patchedDependencies: { '@oh-my-pi/pi-ai@18.20.3': patches/@oh-my-pi__pi-ai@18.20.3.patch }
+  - '@oh-my-pi/omptype@19.6.0'
+  - '@oh-my-pi/pi-ai@19.6.0'
+  - '@oh-my-pi/pi-catalog@19.6.0'
+  - '@oh-my-pi/pi-natives-darwin-arm64@19.6.0'
+  - '@oh-my-pi/pi-natives-darwin-x64@19.6.0'
+  - '@oh-my-pi/pi-natives-linux-arm64@19.6.0'
+  - '@oh-my-pi/pi-natives-linux-x64@19.6.0'
+  - '@oh-my-pi/pi-natives-win32-arm64@19.6.0'
+  - '@oh-my-pi/pi-natives-win32-x64@19.6.0'
+  - '@oh-my-pi/pi-natives@19.6.0'
+  - '@oh-my-pi/pi-utils@19.6.0'
+  - '@oh-my-pi/pi-wire@19.6.0'
+  - '@deepseek-ai/cordis@4.2.0'
+  - '@deepseek-ai/cosmokit@1.10.0'
+  - '@deepseek-ai/dsh-brand@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-credentials@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-error@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-launch-environment@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-llm@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-timeout@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-util-values@0.3.0-rc.2'
+  - '@deepseek-ai/schemastery@3.20.0'

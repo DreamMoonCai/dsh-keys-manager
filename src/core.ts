@@ -171,6 +171,12 @@ function quotaWindowOf(windows: readonly QuotaWindow[] | undefined, id: QuotaWin
  * A window whose reset instant is already `<= now` describes the window that
  * just ended: its numbers say nothing about the next one, so a weekly window in
  * that state is treated as absent (session fallback) rather than as healthy.
+ *
+ * `month` is display-only on purpose: ranking reads `week` then `session`.
+ * An exhausted monthly window (opencode-go) can still serve when the account's
+ * console "use balance" fallback is on, and this plugin cannot read that flag,
+ * so benching on it would disable a working key until the subscription
+ * anniversary (reference: oh-my-pi `usage/opencode-go.ts` ranking strategy).
  */
 export function quotaRank(windows: readonly QuotaWindow[] | undefined, now: number): QuotaRank {
   const week = quotaWindowOf(windows, 'week')

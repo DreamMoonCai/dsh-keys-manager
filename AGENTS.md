@@ -28,7 +28,7 @@ rather than vendoring it, and both packages are released together from one
 version: release prep writes the same version to both manifests.
 
 - The transport's build must precede its own tests: the drift gate imports the
-  built `lib/omp/cursor.mjs`. CI runs root typecheck/build/test first, then
+  built `lib/omp/*.mjs` artifacts. CI runs root typecheck/build/test first, then
   the transport's typecheck/build/test; the install proof builds each package
   through its own `prepack`.
 - The root `build` builds every `packages/*` component first

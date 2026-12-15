@@ -4,8 +4,7 @@
  * composed `--dump-config` tree carries BOTH loader rows — the loader-level
  * proof that one installed plugin mounts two components.
  *
- * Not covered: the plugin-manager detail page/toggles (DSH's own Web UI) and
- * any Cursor network behavior.
+ * Not covered: the plugin-manager detail page/toggles (DSH's own Web UI).
  *
  * Skips when `pnpm` or `dsh` is missing unless `INSTALL_PROOF=required`, which
  * only the dedicated CI proof step sets — there a missing one fails the run

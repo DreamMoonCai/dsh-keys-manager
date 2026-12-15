@@ -15,7 +15,6 @@ import { QuotaCache } from '../src/quota/cache'
 import type { QuotaWindow } from '../src/quota/model'
 import { resolveQuota } from '../src/quota/providers'
 import { KeysManagerStore, sanitizeState } from '../src/store'
-import { cursorCatalogModels } from 'dsh-llm-omp-transports'
 import type { TransportCatalogModel } from 'dsh-llm-omp-transports'
 
 // The transport routes added by the sibling track do not exist in this
@@ -318,10 +317,10 @@ function fakeLlm(omitTransportRoutes: readonly string[] = []): any {
         // registered (extension-backed OAuth is deferred from this
         // increment). It must report key- AND account-unsupported.
         {
-          provider: 'google-gemini-cli',
+          provider: 'antigravity-cli',
           displayName: 'Google Gemini CLI',
           settingsNs: 'llm-pi-ai',
-          settingsPath: ['providers', 'google-gemini-cli'],
+          settingsPath: ['providers', 'antigravity-cli'],
           nativeAuth: { env: [], oauth: true },
         },
         {
@@ -338,19 +337,19 @@ function fakeLlm(omitTransportRoutes: readonly string[] = []): any {
           settingsPath: ['providers', 'cloudflare-workers-ai'],
           nativeAuth: { env: ['CLOUDFLARE_API_KEY', 'CLOUDFLARE_ACCOUNT_ID'], oauth: false },
         },
-        // The transports package registers its cursor route as configurable
+        // The transports package registers its devin route as configurable
         // with an empty Config schema, so its namespace never appears in
         // `settings.describe()`. The entry is here so the route's verdict is
         // derived from `settingsNs`, not from a mounted namespace. Omitting it
         // simulates the signed-out reconcile in the transports package; the
         // static-list union in `buildState` must still yield the card.
-        ...(omitTransportRoutes.includes('cursor')
+        ...(omitTransportRoutes.includes('devin')
           ? []
           : [{
-              provider: 'cursor',
-              displayName: 'Cursor',
+              provider: 'devin',
+              displayName: 'Devin',
               settingsNs: 'llm-omp-transports',
-              settingsPath: ['providers', 'cursor'],
+              settingsPath: ['providers', 'devin'],
             }]),
       ]
     },
@@ -4625,19 +4624,19 @@ test('every pi-ai OAuth provider this build registers stays account-capable (C6-
 test('an OAuth-capable route with no registered flow is key- and account-unsupported (C6-2)', async () => {
   const h = await harness()
   try {
-    const view = h.service.buildState().providers.find(entry => entry.provider === 'google-gemini-cli')!
+    const view = h.service.buildState().providers.find(entry => entry.provider === 'antigravity-cli')!
     assert.equal(view.nativeAuth?.oauth, true)
     assert.equal(view.supported, false)
     assert.equal(view.accountSupported, false)
     assert.match(String(view.reason), /no OAuth sign-in flow/)
-    assert.equal(h.service.oauthFlowFor('google-gemini-cli'), undefined)
+    assert.equal(h.service.oauthFlowFor('antigravity-cli'), undefined)
     // Adoption is reachable through either capability; neither exists here,
     // so the route is refused up front with the flow gap as the reason.
     await assert.rejects(
-      () => h.service.adoptProvider('google-gemini-cli'),
+      () => h.service.adoptProvider('antigravity-cli'),
       /no OAuth sign-in flow/,
     )
-    assert.equal(h.store.provider('google-gemini-cli'), undefined)
+    assert.equal(h.store.provider('antigravity-cli'), undefined)
   } finally {
     await h.close()
   }
@@ -13778,11 +13777,11 @@ test('an abandoned test whose borrow write lands after the deadline keeps the pr
  * no `providers.<route>` profile may appear from any of these actions.
  * ------------------------------------------------------------------------- */
 
-/** The flow the llm-omp-transports package registers for its cursor route. */
+/** The flow the llm-omp-transports package registers for its gitlab-duo route. */
 const TRANSPORT_FLOW = {
-  key: 'llm-omp-transports/cursor',
-  label: 'Cursor',
-  methods: [{ id: 'oauth', label: 'Sign in with Cursor' }],
+  key: 'llm-omp-transports/gitlab-duo',
+  label: 'GitLab Duo',
+  methods: [{ id: 'oauth', label: 'Sign in with GitLab Duo' }],
 }
 
 const DEVIN_FLOW = {
@@ -13794,16 +13793,16 @@ const DEVIN_FLOW = {
   ],
 }
 
-const CURSOR_SCOPE = 'llm-omp-transports/cursor'
+const GITLAB_DUO_SCOPE = 'llm-omp-transports/gitlab-duo'
 const TRANSPORT_NS = 'llm-omp-transports'
 
-/** The grant payload the transports package writes for the cursor route. */
-function cursorGrant(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+/** The grant payload the transports package writes for the gitlab-duo route. */
+function transportGrant(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    access: 'cursor-access',
-    refresh: 'cursor-refresh',
+    access: 'gitlab-access',
+    refresh: 'gitlab-refresh',
     expires: Date.now() + 3_600_000,
-    email: 'dev@cursor.example',
+    email: 'dev@gitlab.example',
     accountId: 'user_1',
     ...overrides,
   }
@@ -13815,26 +13814,26 @@ function transportHarness(): Promise<Harness> {
 
 /** A transport action may never write into the pi-ai pool. */
 function assertNoPiAiProjection(h: Harness): void {
-  assert.equal(h.credentials.records.has('llm-pi-ai/cursor'), false)
-  assert.equal((h.settings.valueOf('llm-pi-ai') as { providers: Record<string, unknown> }).providers.cursor, undefined)
+  assert.equal(h.credentials.records.has('llm-pi-ai/anthropic'), false)
+  assert.equal((h.settings.valueOf('llm-pi-ai') as { providers: Record<string, unknown> }).providers.anthropic, undefined)
 }
 
-test('lists the cursor transport account from its own grant record', async () => {
+test('lists the gitlab-duo transport account from its own grant record', async () => {
   const h = await transportHarness()
   try {
-    const payload = cursorGrant()
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload })
+    const payload = transportGrant()
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload })
     await h.service.refreshTransportAccounts()
 
     const state = h.service.buildState()
     assert.deepEqual(state.transportAccounts, [{
-      id: 'cursor',
-      scope: CURSOR_SCOPE,
-      displayName: 'Cursor',
+      id: 'gitlab-duo',
+      scope: GITLAB_DUO_SCOPE,
+      displayName: 'GitLab Duo',
       // The flow's own methods travel with the row so the card can offer one
       // button per way in, instead of assuming the pi-ai `oauth` literal.
-      methods: [{ id: 'oauth', label: 'Sign in with Cursor' }],
-      email: 'dev@cursor.example',
+      methods: [{ id: 'oauth', label: 'Sign in with GitLab Duo' }],
+      email: 'dev@gitlab.example',
       accountId: 'user_1',
       expiresAt: payload.expires,
       status: 'active',
@@ -13842,13 +13841,13 @@ test('lists the cursor transport account from its own grant record', async () =>
     }])
     // The route is a provider card of its own, but never a pi-ai pool member:
     // no managed record and no key row behind it.
-    const cursor = state.providers.find(provider => provider.provider === 'cursor')
-    assert.equal(cursor?.managed, false)
-    assert.equal(cursor?.keys.length, 0)
+    const gitlab = state.providers.find(provider => provider.provider === 'gitlab-duo')
+    assert.equal(gitlab?.managed, false)
+    assert.equal(gitlab?.keys.length, 0)
     // The snapshot never carries the grant payload itself.
     const text = JSON.stringify(state)
-    assert.ok(!text.includes('cursor-access'))
-    assert.ok(!text.includes('cursor-refresh'))
+    assert.ok(!text.includes('gitlab-access'))
+    assert.ok(!text.includes('gitlab-refresh'))
     assertNoPiAiProjection(h)
   } finally {
     await h.close()
@@ -13859,7 +13858,7 @@ test('a transport route is a plugin route and is never key- or account-adoptable
   const h = await transportHarness()
   try {
     const state = h.service.buildState()
-    const view = state.providers.find(provider => provider.provider === 'cursor')
+    const view = state.providers.find(provider => provider.provider === 'gitlab-duo')
     assert.ok(view !== undefined)
     assert.equal(view.origin, 'plugin')
     assert.equal(view.transport, true)
@@ -13881,11 +13880,11 @@ test('adopting a transport route is refused before any settings write', async ()
     // Declare the transport namespace: without it the call would abort on a
     // missing namespace and the no-write assertion below would prove nothing.
     h.settings.namespaces.push({ ns: TRANSPORT_NS, value: {}, revision: 1 })
-    await assert.rejects(() => h.service.adoptProvider('cursor'), /transport plugin/i)
+    await assert.rejects(() => h.service.adoptProvider('devin'), /transport plugin/i)
     // The refusal lands before the settings layer is asked to write anything.
     assert.equal(h.settings.mutateCalls.length, 0)
     assert.deepEqual(h.settings.valueOf(TRANSPORT_NS), {})
-    assert.equal(h.store.providers.cursor, undefined)
+    assert.equal(h.store.providers['devin'], undefined)
   } finally {
     await h.close()
   }
@@ -14069,39 +14068,39 @@ test('a transport row reports active, expired, needs-reauth and signed-out', asy
     // UI can offer the sign-in that writes it.
     assert.equal(await statusOf(), 'signed-out')
 
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
     const live = await rowOf()
     assert.equal(live.status, 'active')
     assert.equal(live.active, true)
 
     // Expired but refreshable: the route's adapter renews it on the next
     // request, but the stored grant is not the live credential right now.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant({ expires: Date.now() - 1000 }) })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant({ expires: Date.now() - 1000 }) })
     const expired = await rowOf()
     assert.equal(expired.status, 'expired')
     assert.equal(expired.active, false)
 
     // Expired with no refresh token: only a new sign-in restores service.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant({ expires: Date.now() - 1000, refresh: undefined }) })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant({ expires: Date.now() - 1000, refresh: undefined }) })
     assert.equal(await statusOf(), 'needs-reauth')
     assert.equal((await rowOf()).active, false)
 
     // F2: an expiry-less record is the static bearer the DEVIN resolver serves;
-    // cursor's resolver needs a dated grant and throws on one, so there the row
-    // is not usable. The devin half is pinned by
+    // the dated-grant routes need a dated grant, so there the row is not
+    // usable. The devin half is pinned by
     // 'a static-bearer grant is active only on the devin route'.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: { access: 'cursor-access' } })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: { access: 'gitlab-access' } })
     const expiryLess = await rowOf()
     assert.equal(expiryLess.status, 'needs-reauth')
     assert.equal(expiryLess.active, false)
     assert.equal(expiryLess.expiresAt, undefined)
 
     // A PRESENT but unreadable expiry is a corrupt record, not a static bearer.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: { access: 'cursor-access', expires: 'soon' } })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: { access: 'gitlab-access', expires: 'soon' } })
     assert.equal(await statusOf(), 'needs-reauth')
     assert.equal((await rowOf()).active, false)
 
-    h.credentials.records.delete(CURSOR_SCOPE)
+    h.credentials.records.delete(GITLAB_DUO_SCOPE)
     assert.equal(await statusOf(), 'signed-out')
     assert.equal((await rowOf()).active, false)
     assertNoPiAiProjection(h)
@@ -14124,12 +14123,12 @@ test('a static-bearer grant is active only on the devin route', async () => {
     assert.equal(devin.active, true)
     assert.equal(devin.expiresAt, undefined)
 
-    // The same shape on cursor is not usable: its resolver can only serve a
-    // dated grant, so the row points the user back at sign-in.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: { access: 'cursor-access' } })
-    const cursor = await rowOf('cursor')
-    assert.equal(cursor.status, 'needs-reauth')
-    assert.equal(cursor.active, false)
+    // The same shape on a dated-grant route is not usable: its resolver can
+    // only serve a dated grant, so the row points the user back at sign-in.
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: { access: 'gitlab-access' } })
+    const gitlab = await rowOf('gitlab-duo')
+    assert.equal(gitlab.status, 'needs-reauth')
+    assert.equal(gitlab.active, false)
   } finally {
     await h.close()
   }
@@ -15357,20 +15356,20 @@ test('the transport sign-in starts the flow method the caller named', async () =
   }
 })
 
-test('the transport sign-in begins on llm-omp-transports/cursor and harvests nothing', async () => {
+test('the transport sign-in begins on llm-omp-transports/gitlab-duo and harvests nothing', async () => {
   const h = await transportHarness()
   try {
-    const attempt = await h.service.beginTransportLogin('cursor')
+    const attempt = await h.service.beginTransportLogin('gitlab-duo')
     assert.equal(attempt.status, 'pending')
-    assert.equal(attempt.provider, 'cursor')
+    assert.equal(attempt.provider, 'gitlab-duo')
     const request = h.authorization.beganRequests.at(-1)!
-    assert.equal(request.key, CURSOR_SCOPE)
+    assert.equal(request.key, GITLAB_DUO_SCOPE)
     assert.equal(request.method, 'oauth')
     // A second begin while one is pending resumes the same attempt.
-    assert.equal((await h.service.beginTransportLogin('cursor')).id, attempt.id)
+    assert.equal((await h.service.beginTransportLogin('gitlab-duo')).id, attempt.id)
 
     // The transports flow commits its own grant, then settles.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
     h.authorization.pending!.resolve({ status: 'authorized' })
     await new Promise(resolve => setTimeout(resolve, 0))
 
@@ -15546,11 +15545,11 @@ test('a transport flow begins with its own method id, not the pi-ai oauth litera
   // to the transports package's flow.
   const h = await harness([
     ...piAiFlows(),
-    { key: CURSOR_SCOPE, label: 'Cursor', methods: [{ id: 'cursor-device', label: 'Sign in with Cursor' }] },
+    { key: GITLAB_DUO_SCOPE, label: 'GitLab Duo', methods: [{ id: 'gitlab-device', label: 'Sign in with GitLab Duo' }] },
   ])
   try {
-    await h.service.beginTransportLogin('cursor')
-    assert.equal(h.authorization.beganRequests.at(-1)!.method, 'cursor-device')
+    await h.service.beginTransportLogin('gitlab-duo')
+    assert.equal(h.authorization.beganRequests.at(-1)!.method, 'gitlab-device')
   } finally {
     await h.close()
   }
@@ -15623,7 +15622,7 @@ test('an addKey during the borrow write cannot persist a broker binding', async 
 test('a cancelled transport sign-in settles without an account', async () => {
   const h = await transportHarness()
   try {
-    const attempt = await h.service.beginTransportLogin('cursor')
+    const attempt = await h.service.beginTransportLogin('gitlab-duo')
     h.authorization.pending!.resolve({ status: 'cancelled' })
     await new Promise(resolve => setTimeout(resolve, 0))
 
@@ -15692,18 +15691,18 @@ test('removing an account waits for its own connection test', async () => {
 test('removing a transport account withdraws the pending sign-in and stays removed', async () => {
   const h = await transportHarness()
   try {
-    const attempt = await h.service.beginTransportLogin('cursor')
+    const attempt = await h.service.beginTransportLogin('gitlab-duo')
     // The browser flow had already reached its commit when the removal ran:
     // the grant lands after the abort, exactly as a commit already in flight
     // can. The account was deleted, so that write must not recreate it.
     const request = h.authorization.beganRequests.at(-1)!
     ;(request.signal as AbortSignal).addEventListener('abort', () => {
-      h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
+      h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
     }, { once: true })
 
-    const state = await h.service.removeTransportAccount('cursor')
+    const state = await h.service.removeTransportAccount('gitlab-duo')
 
-    assert.equal(h.credentials.records.has(CURSOR_SCOPE), false)
+    assert.equal(h.credentials.records.has(GITLAB_DUO_SCOPE), false)
     assert.equal(state.transportAccounts?.[0]?.status, 'signed-out')
     assert.equal(state.transportAccounts?.[0]?.active, false)
     assert.equal(h.service.accountAttempt(attempt.id)?.status, 'cancelled')
@@ -15769,19 +15768,19 @@ test('deleting a row waits for its connection test', async () => {
 test('a removal withdraws a commit that outlived another settle path', async () => {
   const h = await transportHarness()
   try {
-    await h.service.beginTransportLogin('cursor')
+    await h.service.beginTransportLogin('gitlab-duo')
     // The seam is mid-commit, so it ignores the withdraw and `begin` stays
     // pending; the prune timeout settles the attempt record meanwhile.
     h.authorization.committing = true
     h.service.pruneTransient(Date.now() + 365 * 24 * 60 * 60 * 1000)
 
-    const removal = h.service.removeTransportAccount('cursor')
+    const removal = h.service.removeTransportAccount('gitlab-duo')
     // The commit lands after the removal's abort, as a late authorization can.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
     h.authorization.pending!.resolve({ status: 'authorized' })
     const state = await removal
 
-    assert.equal(h.credentials.records.has(CURSOR_SCOPE), false)
+    assert.equal(h.credentials.records.has(GITLAB_DUO_SCOPE), false)
     assert.equal(state.transportAccounts?.[0]?.status, 'signed-out')
     assert.equal(state.transportAccounts?.[0]?.active, false)
     assertNoPiAiProjection(h)
@@ -15851,11 +15850,11 @@ test('releasing a provider waits for a parked row test', async () => {
 test('activating a transport account re-reads the grant and writes nothing', async () => {
   const h = await transportHarness()
   try {
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
-    const state = await h.service.activateTransportAccount('cursor')
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
+    const state = await h.service.activateTransportAccount('gitlab-duo')
 
     assert.equal(state.transportAccounts?.[0]?.status, 'active')
-    assert.deepEqual([...h.credentials.records.keys()], [CURSOR_SCOPE])
+    assert.deepEqual([...h.credentials.records.keys()], [GITLAB_DUO_SCOPE])
     assertNoPiAiProjection(h)
   } finally {
     await h.close()
@@ -15949,12 +15948,12 @@ test('a release is refused while a probe outlives the isolation deadline', async
 test('removing a transport account deletes only its own record', async () => {
   const h = await transportHarness()
   try {
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
     h.credentials.records.set('llm-pi-ai/anthropic', { kind: 'grant', payload: { type: 'oauth', refresh: 'r', access: 'a' } })
 
-    const state = await h.service.removeTransportAccount('cursor')
+    const state = await h.service.removeTransportAccount('gitlab-duo')
 
-    assert.equal(h.credentials.records.has(CURSOR_SCOPE), false)
+    assert.equal(h.credentials.records.has(GITLAB_DUO_SCOPE), false)
     // Another package's record — and the pi-ai projection — stay untouched.
     assert.equal(h.credentials.records.has('llm-pi-ai/anthropic'), true)
     assert.equal(state.transportAccounts?.[0]?.status, 'signed-out')
@@ -16013,8 +16012,8 @@ test('a transport record echoed by the seam refreshes the list instead of a pi-a
   try {
     // An out-of-band commit (another surface's sign-in) reaches the manager
     // only through the seam's post-commit fan-out.
-    h.credentials.records.set(CURSOR_SCOPE, { kind: 'grant', payload: cursorGrant() })
-    h.credentials.emitRecordUpdated(CURSOR_SCOPE)
+    h.credentials.records.set(GITLAB_DUO_SCOPE, { kind: 'grant', payload: transportGrant() })
+    h.credentials.emitRecordUpdated(GITLAB_DUO_SCOPE)
     await new Promise(resolve => setTimeout(resolve, 0))
 
     const state = h.service.buildState()
@@ -18373,17 +18372,18 @@ test('an api-key test fails when the route answered without the pinned key', asy
 })
 
 test('a transport route without a shipped catalog resolves to the all-models state', async () => {
-  // A5 cross-track hand-off: the root must answer for `devin` even while the
-  // installed transport build predates that track's catalog export. The probe
-  // tolerates both shapes, so the assertion holds before and after the merge.
-  const h = await harness([...piAiFlows(), TRANSPORT_FLOW, DEVIN_FLOW])
+  // A5 cross-track hand-off: the root must answer for `gitlab-duo` even while
+  // the installed transport build predates that route's catalog export. The
+  // probe tolerates both shapes, so the assertion holds before and after the
+  // merge.
+  const h = await harness([...piAiFlows(), TRANSPORT_FLOW])
   try {
-    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { devin: { models: [] } } }, revision: 1 })
+    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [] } } }, revision: 1 })
     const transports = await import('dsh-llm-omp-transports') as Record<string, unknown>
-    const view = await h.service.transportModels('devin')
-    if (typeof transports.devinCatalogModels === 'function') {
-      // Track B shipped its catalog: the root must serve exactly that list.
-      const shipped = (transports.devinCatalogModels as () => TransportCatalogModel[])()
+    const view = await h.service.transportModels('gitlab-duo')
+    if (typeof transports.gitlabDuoCatalogModels === 'function') {
+      // The route shipped its catalog: the root must serve exactly that list.
+      const shipped = (transports.gitlabDuoCatalogModels as () => TransportCatalogModel[])()
       assert.deepEqual(view.catalog.map(row => row.id), shipped.map(row => row.id))
       assert.ok(shipped.length > 0)
     } else {
@@ -18392,8 +18392,6 @@ test('a transport route without a shipped catalog resolves to the all-models sta
       assert.deepEqual(view.catalog, [])
     }
     assert.deepEqual(view.models, [])
-    // The existing cursor branch is untouched by the new probe.
-    assert.ok((await h.service.transportModels('cursor')).catalog.length > 0)
   } finally {
     await h.close()
   }
@@ -18424,9 +18422,9 @@ test('a registered transport route with no shipped catalog reports why the list 
     assert.equal(reported.length, 1)
     assert.match(reported[0]!, /"ghost"/)
     // A route with a real catalog is not reported, and carries no marker.
-    const cursor = await h.service.transportModels('cursor')
-    assert.ok(cursor.catalog.length > 0)
-    assert.equal(cursor.missingCatalog, undefined)
+    const gitlab = await h.service.transportModels('gitlab-duo')
+    assert.ok(gitlab.catalog.length > 0)
+    assert.equal(gitlab.missingCatalog, undefined)
     assert.deepEqual(h.service.getState().warnings.filter(message => /ships no catalog/.test(message)), [])
   } finally {
     await h.close()
@@ -18438,8 +18436,7 @@ test('a registered transport route with no shipped catalog reports why the list 
 // stale install that lacks that accessor explains the empty list on the read
 // instead of answering a silent `[]`.
 const SIBLING_CATALOG_ROUTES = [
-  { route: 'google-gemini-cli', exportName: 'googleGeminiCliCatalogModels' },
-  { route: 'google-antigravity', exportName: 'googleAntigravityCatalogModels' },
+  { route: 'antigravity-cli', exportName: 'antigravityCliCatalogModels' },
   { route: 'factory-droid', exportName: 'factoryDroidCatalogModels' },
   { route: 'gitlab-duo', exportName: 'gitlabDuoCatalogModels' },
   { route: 'gitlab-duo-agent', exportName: 'gitlabDuoAgentCatalogModels' },
@@ -18478,34 +18475,34 @@ test.each(SIBLING_CATALOG_ROUTES)(
   },
 )
 
-test('reads and saves the cursor transport model allow-list through settings', async () => {
+test('reads and saves the gitlab-duo transport model allow-list through settings', async () => {
   const h = await transportHarness()
   try {
-    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { cursor: { models: [] } } }, revision: 1 })
+    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [] } } }, revision: 1 })
 
-    const initial = await h.service.transportModels('cursor')
+    const initial = await h.service.transportModels('gitlab-duo')
     assert.ok(initial.catalog.length > 0)
-    assert.equal(initial.catalog.find(row => row.id === 'claude-4.5-sonnet')?.name, 'Claude Sonnet 4.5')
+    const picked = initial.catalog[0]!
     // An empty allow-list is the all-models state; the view carries no flag.
     assert.deepEqual(initial.models, [])
 
-    const saved = await h.service.saveTransportModels('cursor', ['claude-4.5-sonnet'])
-    assert.deepEqual(saved.models, ['claude-4.5-sonnet'])
+    const saved = await h.service.saveTransportModels('gitlab-duo', [picked.id])
+    assert.deepEqual(saved.models, [picked.id])
     // The write is path-addressed on the route's own settings node and carries
     // display names for pickers.
     const write = h.settings.mutateCalls.at(-1)!
     assert.equal(write.ns, TRANSPORT_NS)
     assert.deepEqual(write.ops, [{
       op: 'set',
-      path: ['providers', 'cursor', 'models'],
-      value: [{ id: 'claude-4.5-sonnet', name: 'Claude Sonnet 4.5' }],
+      path: ['providers', 'gitlab-duo', 'models'],
+      value: [picked],
     }])
     assert.deepEqual(h.settings.valueOf(TRANSPORT_NS), {
-      providers: { cursor: { models: [{ id: 'claude-4.5-sonnet', name: 'Claude Sonnet 4.5' }] } },
+      providers: { 'gitlab-duo': { models: [picked] } },
     })
 
     // An empty selection restores the full catalog.
-    assert.deepEqual((await h.service.saveTransportModels('cursor', [])).models, [])
+    assert.deepEqual((await h.service.saveTransportModels('gitlab-duo', [])).models, [])
   } finally {
     await h.close()
   }
@@ -18519,16 +18516,22 @@ test('refuses to report a transport model allow-list it could not read', async (
   try {
     // A registered route always owns its namespace: its absence is a broken
     // composition, not an empty allow-list.
-    await assert.rejects(() => h.service.transportModels('cursor'), /namespace "llm-omp-transports" is not mounted/)
+    await assert.rejects(() => h.service.transportModels('gitlab-duo'), /namespace "llm-omp-transports" is not mounted/)
 
-    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { cursor: { models: [{ id: 'claude-4.5-sonnet', name: 'Claude Sonnet 4.5' }] } } }, revision: 1 })
+    const picked = (await (async () => {
+      h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [] } } }, revision: 1 })
+      const row = (await h.service.transportModels('gitlab-duo')).catalog[0]!
+      h.settings.namespaces.pop()
+      return { id: row.id, name: row.name }
+    })())
+    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [picked] } } }, revision: 1 })
     h.settings.failDescribe = true
-    await assert.rejects(() => h.service.transportModels('cursor'), /Cannot read settings/)
-    await assert.rejects(() => h.service.saveTransportModels('cursor', ['claude-4.5-sonnet']), /Cannot read settings/)
+    await assert.rejects(() => h.service.transportModels('gitlab-duo'), /Cannot read settings/)
+    await assert.rejects(() => h.service.saveTransportModels('gitlab-duo', [picked.id]), /Cannot read settings/)
     assert.equal(h.settings.mutateCalls.length, 0)
     // The saved selection survived the failed read.
     h.settings.failDescribe = false
-    assert.deepEqual((await h.service.transportModels('cursor')).models, ['claude-4.5-sonnet'])
+    assert.deepEqual((await h.service.transportModels('gitlab-duo')).models, [picked.id])
   } finally {
     await h.close()
   }
@@ -18540,18 +18543,24 @@ test('refuses to report a transport model allow-list it could not read', async (
 test('filters a retired catalog id out of the read allow-list', async () => {
   const h = await transportHarness()
   try {
+    const live = (await (async () => {
+      h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [] } } }, revision: 1 })
+      const row = (await h.service.transportModels('gitlab-duo')).catalog[0]!
+      h.settings.namespaces.pop()
+      return { id: row.id, name: row.name }
+    })())
     h.settings.namespaces.push({
       ns: TRANSPORT_NS,
-      value: { providers: { cursor: { models: [
+      value: { providers: { 'gitlab-duo': { models: [
         { id: 'retired-model', name: 'Retired' },
-        { id: 'claude-4.5-sonnet', name: 'Claude Sonnet 4.5' },
+        live,
       ] } } },
       revision: 1,
     })
 
-    assert.deepEqual((await h.service.transportModels('cursor')).models, ['claude-4.5-sonnet'])
+    assert.deepEqual((await h.service.transportModels('gitlab-duo')).models, [live.id])
     // The remaining selection still saves, and the write replaces the profile.
-    assert.deepEqual((await h.service.saveTransportModels('cursor', ['claude-4.5-sonnet'])).models, ['claude-4.5-sonnet'])
+    assert.deepEqual((await h.service.saveTransportModels('gitlab-duo', [live.id])).models, [live.id])
     assert.equal(h.settings.mutateCalls.length, 1)
   } finally {
     await h.close()
@@ -18561,8 +18570,8 @@ test('filters a retired catalog id out of the read allow-list', async () => {
 test('refuses a transport model id outside the catalog before writing settings', async () => {
   const h = await transportHarness()
   try {
-    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { cursor: { models: [] } } }, revision: 1 })
-    await assert.rejects(() => h.service.saveTransportModels('cursor', ['not-a-model']), /has no model "not-a-model"/)
+    h.settings.namespaces.push({ ns: TRANSPORT_NS, value: { providers: { 'gitlab-duo': { models: [] } } }, revision: 1 })
+    await assert.rejects(() => h.service.saveTransportModels('gitlab-duo', ['not-a-model']), /has no model "not-a-model"/)
     assert.equal(h.settings.mutateCalls.length, 0)
     // A route without a transports flow has no model surface at all.
     await assert.rejects(() => h.service.transportModels('nope'), /offers no transport account/)
@@ -18777,14 +18786,14 @@ test('a missing probe and a probe-reported empty read project distinct absent ca
   }
 })
 
-test('a directory without cursor still yields the cursor transport view', async () => {
+test('a directory without devin still yields the devin transport view', async () => {
   // The transports plugin withdraws a route with no credential record from
   // the configurable-provider directory; `buildState` unions the package's
   // static list back in so the card and its sign-in button survive.
-  const h = await harness(undefined, ['cursor'])
+  const h = await harness(undefined, ['devin'])
   try {
-    const view = h.service.buildState().providers.find(entry => entry.provider === 'cursor')
-    assert.ok(view, 'the cursor view must exist')
+    const view = h.service.buildState().providers.find(entry => entry.provider === 'devin')
+    assert.ok(view, 'the devin view must exist')
     assert.equal(view.transport, true)
     assert.equal(view.origin, 'plugin')
     assert.equal(view.supported, false)
@@ -18796,19 +18805,19 @@ test('a directory without cursor still yields the cursor transport view', async 
     assert.equal(view.keyCount, 0)
     assert.deepEqual(view.keys, [])
     assert.deepEqual(view.models, [])
-    assert.equal(view.displayName, 'Cursor')
+    assert.equal(view.displayName, 'Devin')
     assert.equal(view.settingsNs, 'llm-omp-transports')
-    assert.deepEqual(view.settingsPath, ['providers', 'cursor'])
+    assert.deepEqual(view.settingsPath, ['providers', 'devin'])
     assert.match(view.reason ?? '', /transport plugin/)
   } finally {
     await h.close()
   }
 })
 
-test('a directory with cursor yields exactly one cursor transport view', async () => {
+test('a directory with devin yields exactly one devin transport view', async () => {
   const h = await harness()
   try {
-    const views = h.service.buildState().providers.filter(entry => entry.provider === 'cursor' && entry.transport === true)
+    const views = h.service.buildState().providers.filter(entry => entry.provider === 'devin' && entry.transport === true)
     assert.equal(views.length, 1)
   } finally {
     await h.close()

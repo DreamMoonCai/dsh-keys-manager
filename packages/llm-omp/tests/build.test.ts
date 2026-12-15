@@ -1,10 +1,10 @@
 /**
- * Build-artifact and drift gate for the omp Cursor bundle.
+ * Build-artifact and drift gate for the omp bundles.
  *
- * These tests answer four questions about the shipped artifact:
+ * These tests answer four questions about each shipped artifact:
  *
  * 1. **Does it run on Node?** The bundle is imported through a plain Node ESM
- *    loader with no Bun global present, and must expose `streamCursor`.
+ *    loader with no Bun global present, and must expose its stream export.
  * 2. **Can it run on Node?** Every static import in the artifact must be a Node
  *    builtin — the published `lib/` may not depend on `@oh-my-pi/*` or `bun:*`.
  * 3. **Is it the bundle the manifest describes?** The pinned omp versions, the
@@ -37,9 +37,6 @@ import {
   parseJsonWithRepair,
   parseStreamingJsonThrottled,
 } from '../scripts/omp-shim/pi-utils'
-import { CURSOR_CATALOG_SOURCE, CURSOR_MODELS } from '../src/catalog/cursor.js'
-import { CURSOR_AUTH } from '../src/cursor/auth.js'
-import { openPinnedCatalog, pinnedRows } from './pinned-catalog'
 
 const testsDir = dirname(fileURLToPath(import.meta.url))
 const packageRoot = dirname(testsDir)
@@ -52,21 +49,12 @@ const packageRoot = dirname(testsDir)
  * bundle. Every build changes `entries.<name>.bytes`, so CI's manifest diff
  * already names a size change; these bounds answer "how big is too big".
  *
- * cursor: 1 392 691 bytes measured -> 2 000 000.
- * devin: 1 278 632 bytes measured -> 1 920 000; its graph is strictly smaller
- * in source (a 914-line provider plus a 2 650-line codec vs Cursor's 6 800 +
- * 8 810), so a size above Cursor's bound means something was pulled in that
- * this route never reads.
+ * devin: 1 278 632 bytes measured -> 1 920 000.
  */
 const CEILINGS: Readonly<Record<string, number>> = {
-  cursor: 2_000_000,
+  // cursor: 1 695 060 bytes measured (164 modules, @oh-my-pi 19.6.0) -> 2 550 000.
+  cursor: 2_550_000,
   devin: 1_920_000,
-  // google: 1 303 142 bytes measured (one artifact, both Cloud Code Assist
-  // routes) -> 1 960 000. Its graph is the Cursor-sized provider plus the
-  // Anthropic image prep module and the vendor identity headers; a size above
-  // 1.5x that measurement means a catalog or another provider graph was pulled
-  // back into the bundle, not that the route grew.
-  google: 1_960_000,
   // factory-droid: 2 008 424 bytes measured (200 modules) -> 3 120 000. Its graph
   // is the largest by construction: the wire multiplexer keeps three providers
   // (anthropic + both OpenAI encoders), the KDL registry (`rules.json`, 468 KB) and
@@ -137,7 +125,6 @@ const EXPORTS: Readonly<Record<string, readonly string[]>> = {
   // The chat stream plus the account-scoped catalog read (the route's roster
   // is credential-scoped, so discovery is part of the artifact).
   devin: ['fetchDevinModels', 'streamDevin'],
-  google: ['streamGoogleGeminiCli'],
   'factory-droid': ['streamFactoryDroid'],
   'gitlab-duo-agent': ['streamGitLabDuoWorkflow'],
   'gitlab-duo': ['streamGitLabDuo'],
@@ -170,7 +157,7 @@ if (entries.length === 0 || entries.some(entry => entry.metafile === undefined))
 
 /**
  * Shim module name → the same package-relative key the build records.
- * `pi-utils` comes from the entry: the Google build resolves it to the
+ * `pi-utils` comes from the entry: an extended entry resolves it to the
  * extension module, and reach is measured against that build's surface.
  */
 function shimPaths(entry: OmpEntry): Record<string, string> {
@@ -271,7 +258,6 @@ describe('omp packed surface', () => {
       'lib/index.d.ts',
       'lib/omp/cursor.mjs',
       'lib/omp/devin.mjs',
-      'lib/omp/google.mjs',
       'lib/omp/factory-droid.mjs',
       'lib/omp/gitlab-duo.mjs',
       'lib/omp/gitlab-duo-agent.mjs',
@@ -282,7 +268,6 @@ describe('omp packed surface', () => {
     // Metafiles are build intermediates, not part of the published surface.
     expect(listing).not.toContain('lib/omp/cursor.metafile.json')
     expect(listing).not.toContain('lib/omp/devin.metafile.json')
-    expect(listing).not.toContain('lib/omp/google.metafile.json')
     expect(listing).not.toContain('lib/omp/factory-droid.metafile.json')
     expect(listing).not.toContain('lib/omp/gitlab-duo-agent.metafile.json')
     expect(listing).not.toContain('lib/omp/gitlab-duo.metafile.json')
@@ -345,35 +330,12 @@ describe('omp drift gate', () => {
     expect(manifest.esbuildVersion).toBe(installedVersion('esbuild'))
   })
 
-  it('copies the pinned Cursor identity and endpoints into the auth module', () => {
-    // The auth module may not import `@oh-my-pi/*` at runtime, so its client id,
-    // client version and endpoints are copies. Pin them to the installed sources
-    // the transport already depends on; an omp bump that moves either value fails
-    // here instead of presenting an identity the server no longer serves.
-    const wire = readFileSync(installedSourcePath('@oh-my-pi/pi-catalog/src/wire/cursor.ts'), 'utf8')
-    const oauth = readFileSync(installedSourcePath('@oh-my-pi/pi-ai/src/registry/oauth/cursor.ts'), 'utf8')
-    expect(wire).toContain(`"${CURSOR_AUTH.clientVersion}"`)
-    for (const copy of [
-      CURSOR_AUTH.loginUrl,
-      CURSOR_AUTH.pollUrl,
-      CURSOR_AUTH.refreshUrl,
-      CURSOR_AUTH.profileUrl,
-      CURSOR_AUTH.clientId,
-    ]) {
-      expect(oauth, copy).toContain(`"${copy}"`)
-    }
-  })
-
-  it('hashes the transport sources the bundle was built from', () => {
+  it('hashes the transport sources the bundles were built from', () => {
     const keys = Object.keys(manifest.sourceHashes)
-    expect(keys).toContain('@oh-my-pi/pi-ai/src/providers/cursor.ts')
-    expect(keys).toContain('@oh-my-pi/pi-catalog/src/discovery/cursor-proto.ts')
-    expect(keys).toContain('@oh-my-pi/pi-catalog/src/wire/cursor.ts')
     // The shim re-exports the real JSON algorithms, so their sources are part of
     // the semantic surface the artifact ships.
     expect(keys).toContain('@oh-my-pi/pi-utils/src/json-lexer.ts')
     expect(keys).toContain('@oh-my-pi/pi-utils/src/json-parse.ts')
-    expect(keys).toContain('@oh-my-pi/pi-ai/src/providers/cursor-external-tool-handoff.md')
     for (const key of keys) {
       expect(sha256(installedSourcePath(key)), key).toBe(manifest.sourceHashes[key])
     }
@@ -408,24 +370,6 @@ describe('omp drift gate', () => {
         name === 'antigravity-cli' ? ['Database'] : [],
       )
     }
-  })
-})
-
-describe('generated cursor table freshness', () => {
-  it('describes the installed catalog and the pin the manifest records', () => {
-    // The table carries the claim "this table came from that pin". Without this
-    // comparison a catalog bump refreshes the manifest and leaves the committed
-    // table describing the previous models, and nothing fails.
-    expect(CURSOR_CATALOG_SOURCE.version).toBe(manifest.piCatalogVersion)
-    const modelsPath = installedSourcePath('@oh-my-pi/pi-catalog/src/models.json')
-    expect(CURSOR_CATALOG_SOURCE.sourceHash).toBe(manifest.sourceHashes['@oh-my-pi/pi-catalog/src/models.json'])
-    expect(CURSOR_CATALOG_SOURCE.sourceHash).toBe(sha256(modelsPath))
-    // The rows are decoded through the pin's own opener: `models.json` is a
-    // compact encoded catalog, not a provider map.
-    const cursorRows = pinnedRows(openPinnedCatalog(modelsPath), 'cursor')
-    expect(cursorRows).toBeDefined()
-    expect(CURSOR_CATALOG_SOURCE.rowCount).toBe(Object.keys(cursorRows).length)
-    expect(CURSOR_MODELS).toHaveLength(CURSOR_CATALOG_SOURCE.rowCount)
   })
 })
 

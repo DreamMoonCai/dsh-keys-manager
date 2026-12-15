@@ -17,7 +17,7 @@
  */
 import { LlmError } from '@deepseek-ai/dsh-llm'
 
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../transport/credentials.js'
 
 /** The record this plugin owns: scope `<plugin name>`, id the provider route. */
 export const DEVIN_CREDENTIAL_KEY = 'llm-omp-transports/devin'

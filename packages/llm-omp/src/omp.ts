@@ -1,8 +1,8 @@
 /**
- * Structural contract between this plugin and the omp Cursor transport.
+ * Structural contract between this plugin and the omp transports.
  *
- * The transport is a build-time artifact (`lib/omp/cursor.mjs`, built from
- * `@oh-my-pi/pi-ai@18.12.3`), so this module declares the subset of omp's
+ * The transports are build-time artifacts (`lib/omp/*.mjs`, built from
+ * the pinned `@oh-my-pi/*` sources), so this module declares the subset of omp's
  * shapes the plugin constructs or reads — not a copy of omp's own types. Only
  * declared members are part of the contract:
  *
@@ -11,7 +11,7 @@
  *   not need them, while history mapping always supplies them;
  * - a content block carries `text`, `thinking`, or a tool call; image blocks are
  *   recognized by their `type` and rejected where this route cannot carry them;
- * - the drift gate in `tests/build.test.ts` pins the omp version and source
+ * - the drift gates in `tests/build-*.test.ts` pin the omp version and source
  *   hashes, so a bump that changes these shapes fails before the plugin reads
  *   them.
  *
@@ -110,9 +110,11 @@ export interface OmpDevinDiscoveredModel {
   /** `null` when the server states no window; the adapter falls back as omp does. */
   readonly contextWindow: number | null
   readonly maxTokens: number | null
-  readonly input: ('text' | 'image')[]
+  /** pi-catalog 19.6.0 widens `ModelSpec.input` to admit `'audio'`; the row projection drops it. */
+  readonly input: ('text' | 'image' | 'audio')[]
   readonly cost: ModelCost
-  readonly reasoning: boolean
+  /** Optional in pi-ai 19.x ModelSpec; treat missing as false at row projection. */
+  readonly reasoning?: boolean
   /** Sparse compat: omp's row carries a `ResolvedDevinCompat`, whose required trio defaults here. */
   readonly compat?: {
     readonly trustExplicitThinkingOnly?: boolean
@@ -250,28 +252,7 @@ export interface GitLabDuoAgentModelRow {
 }
 
 /** The omp model object for a Google row: one catalog row plus the transport identity. */
-export interface OmpGoogleModel extends GoogleModelRow {
-  readonly api: 'google-gemini-cli'
-  readonly provider: 'google-gemini-cli'
-}
 
-/** Explicit thinking-off suppression: CCA re-applies the baked per-id default when omitted. */
-export type OmpGoogleThinkingSuppress = { readonly level: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' } | { readonly budget: number }
-
-/**
- * The Google provider's thinking configuration.
- *
- * Mirrors `GoogleGeminiCliOptions['thinking']`: `budgetTokens` for the
- * budget-mode rows (Gemini 2.x, the Anthropic-shaped Antigravity rows) and
- * `level` for the `google-level` rows (Gemini 3+).
- */
-export interface OmpGoogleThinking {
-  readonly enabled: boolean
-  readonly budgetTokens?: number
-  readonly level?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH'
-  /** Present only when thinking is off on a `suppressWhenOff` row. */
-  readonly suppress?: OmpGoogleThinkingSuppress
-}
 
 /** Token counters omp reports for one turn. */
 export interface OmpUsage {
@@ -317,9 +298,8 @@ export interface OmpAssistantMessage {
   /**
    * Provider identity of the turn that produced this message (outbound history).
    *
-   * The transport replays reasoning only when `api`/`provider`/`model` name the
-   * Cursor target (`canReplayCursorThinking`), so a turn from another route
-   * keeps its real provider here instead of the Cursor identity.
+   * The transport replays reasoning only when `api`/`provider`/`model` name its
+   * own target, so a turn from another route keeps its real provider here.
    */
   readonly api?: string
   /** Present on outbound history; see {@link api}. */
@@ -359,7 +339,7 @@ export interface OmpToolResultMessage {
 /** Conversation history the transport accepts from the plugin. */
 export type OmpHistoryMessage = OmpUserMessage | OmpAssistantMessage | OmpToolResultMessage
 
-/** One tool declaration advertised to Cursor as an MCP tool. */
+/** One tool declaration advertised to the transport as an MCP tool. */
 export interface OmpTool {
   readonly name: string
   readonly description: string
@@ -470,7 +450,7 @@ export type OmpAssistantMessageEvent =
   | OmpDoneEvent
   | OmpErrorEvent
 
-/** Request options handed to the omp transport. */
+/** Request options handed to the omp Cursor transport (`streamCursor`). */
 export interface OmpCursorOptions {
   /** Bearer token for Cursor's RPCs. */
   readonly apiKey: string
@@ -483,6 +463,8 @@ export interface OmpCursorOptions {
   readonly externalToolExecutor?: boolean
   readonly headers?: Readonly<Record<string, string>>
   readonly transport?: 'auto' | 'http2' | 'http1'
+  /** Fill-absent attribution wrapper used when the relay builds its own socket. */
+  readonly fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 }
 
 /** Request options handed to the omp devin transport. */
@@ -536,36 +518,6 @@ export interface OmpFactoryDroidOptions {
   readonly fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 }
 
-/**
- * Request options handed to the omp Google transport (`streamGoogleGeminiCli`).
- *
- * No `headers`: caller headers merge last on the Cloud Code Assist wire and
- * would overwrite the vendor `user-agent` the provider sets (`GeminiCLI/…`,
- * `antigravity/hub/…`). Attribution travels through `fetch` instead.
- */
-export interface OmpGoogleOptions {
-  /**
-   * The provider's credential envelope, as JSON:
-   * `{token, projectId, refreshToken?, expiresAt?, email?}`.
-   *
-   * omp's `parseGeminiCliCredentials` reads it and refuses a missing `token` or
-   * `projectId`, so the plugin hands the parsed record over verbatim.
-   */
-  readonly apiKey: string
-  readonly signal?: AbortSignal
-  /** Forwarded as the Cloud Code Assist request's own `sessionId`. */
-  readonly sessionId?: string
-  /** Forwarded output cap; the thinking budget is added on top, as omp does. */
-  readonly maxTokens?: number
-  readonly temperature?: number
-  /** Wire model id selected by thinking-effort routing. */
-  readonly requestModelId?: string
-  readonly thinking?: OmpGoogleThinking
-  /** Antigravity endpoint-failover state; the provider keys it itself. */
-  readonly providerSessionState?: Map<string, unknown>
-  /** Fill-absent attribution wrapper (`src/transport/fetch.ts`). */
-  readonly fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
-}
 
 /** The omp model object for an Antigravity CLI (ACP) row: the CLI owns the endpoint. */
 export interface OmpAntigravityCliModel extends GoogleModelRow {
@@ -602,7 +554,7 @@ export interface OmpContext {
 /** The Cursor route's name for {@link OmpContext}. */
 export type OmpCursorContext = OmpContext
 
-/** The injected transport shape: omp's `streamCursor`. */
+/** The injected Cursor transport shape: omp's `streamCursor`. */
 export type OmpCursorTransport = (
   model: OmpCursorModel,
   context: OmpContext,
@@ -731,9 +683,3 @@ export type OmpFactoryDroidTransport = (
   options: OmpFactoryDroidOptions,
 ) => AsyncIterable<OmpAssistantMessageEvent>
 
-/** The injected Google transport shape: omp's `streamGoogleGeminiCli` for both routes. */
-export type OmpGoogleTransport = (
-  model: OmpGoogleModel,
-  context: OmpContext,
-  options: OmpGoogleOptions,
-) => AsyncIterable<OmpAssistantMessageEvent>

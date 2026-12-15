@@ -10,7 +10,7 @@
  */
 import { LlmError } from '@deepseek-ai/dsh-llm'
 
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../transport/credentials.js'
 
 /** The credential record this route reads and writes. */
 export const ANTIGRAVITY_CLI_CREDENTIAL_KEY = 'llm-omp-transports/antigravity-cli'

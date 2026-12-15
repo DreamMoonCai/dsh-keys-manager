@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Node `^22.19 || >=24`
+- Node `^24.22.3 || >=26.13.1`
 - pnpm
 
 ## Commands

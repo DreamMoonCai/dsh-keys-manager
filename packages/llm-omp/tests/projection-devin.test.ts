@@ -1,10 +1,8 @@
 /**
  * Devin projection tests: the second route's request and event mapping.
  *
- * These pin the places where the Devin wire differs from Cursor's — forwarded
- * request knobs, no external-executor claim, the `PROVIDER_ERROR` fallback and
- * the absence of the Cursor exec marker — plus the refusals both routes share.
- * The Cursor behaviour itself stays pinned in `tests/projection.test.ts`.
+ * These pin the Devin wire's shape — forwarded request knobs, the
+ * `PROVIDER_ERROR` fallback — plus the refusals the routes share.
  */
 import {
   EMPTY_RESPONSE_CODE,
@@ -79,8 +77,8 @@ async function collect(events: readonly OmpAssistantMessageEvent[], signal?: Abo
     (async function* () {
       yield* events
     })(),
-    signal,
     DEVIN_PROFILE,
+    signal,
   )) {
     chunks.push(chunk)
   }
@@ -126,7 +124,7 @@ describe('projectDevinRequest', () => {
   })
 
   it('forwards maxTokens, temperature and stop as the wire fields it has', () => {
-    // Unlike Cursor, the Cascade request carries all three; `purpose` stays
+    // The Cascade request carries all three; `purpose` stays
     // advisory because the wire has no field for it.
     const projected = projectDevinRequest(
       SWE,
@@ -379,12 +377,8 @@ describe('projectEvents with the devin profile', () => {
     ])
   })
 
-  it('never filters a tool call: Devin has no transport-resolved marker', async () => {
-    // A marker with Cursor's description is meaningless on this route; if the
-    // devin profile ever inherited it, this call would vanish and DSH would
-    // never run it.
-    const marker = Symbol('provider.block.cursorExecResolved')
-    const call = { type: 'toolCall', id: 'call-1', name: 'read', arguments: {}, [marker]: true } as OmpToolCallBlock
+  it('never filters a tool call', async () => {
+    const call = { type: 'toolCall', id: 'call-1', name: 'read', arguments: {} } as OmpToolCallBlock
     const partial = { role: 'assistant', model: 'swe-1-6', stopReason: 'stop', usage: usage(), content: [call] } as const
     const chunks = await collect([
       { type: 'toolcall_start', contentIndex: 0, partial },

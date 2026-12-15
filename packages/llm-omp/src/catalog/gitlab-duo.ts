@@ -1,8 +1,8 @@
 /**
  * Generated GitLab Duo proxy model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@18.20.3` `src/models.json` key
- * `gitlab-duo` (16 rows, sha256:d183025c204d185d1a002fccfc2bd7afd39407c3b96062fa373e56947e1ccdaf), plus the alias → upstream id
+ * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key
+ * `gitlab-duo` (16 rows, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb), plus the alias → upstream id
  * table parsed from `src/provider-models/special.ts` and the wire per row from
  * `src/compat/rules.json` `behavior.apiRoutes`. Regenerate with
  * `pnpm -C packages/llm-omp run generate:catalog`.
@@ -23,10 +23,10 @@ import type { GitLabDuoModelRow } from '../omp.js'
 /** Provenance of {@link GITLAB_DUO_MODELS}. */
 export const GITLAB_DUO_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '18.20.3',
+  version: '19.6.0',
   file: 'src/models.json',
   key: 'gitlab-duo',
-  sourceHash: 'sha256:d183025c204d185d1a002fccfc2bd7afd39407c3b96062fa373e56947e1ccdaf',
+  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
   rowCount: 16,
 } as const
 
@@ -80,6 +80,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -132,6 +133,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -184,6 +186,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -213,6 +216,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "streamMarkupHealingPattern": "thinking",
       "thinkingFormat": "openai",
       "toolStrictMode": "mixed",
@@ -226,14 +233,17 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "dropThinkingWhenReasoningEffort": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
       "isVercelGatewayHost": false,
       "nativeKimiK3Reasoning": false,
+      "neutralizeDeepseekSpecialTokens": false,
       "omitReasoningEffort": false,
       "qwenPreserveThinking": false,
       "qwenTemplateReasoningEffort": false,
       "reasoningDeltasMayBeCumulative": false,
+      "reasoningOpaqueReplay": false,
       "rejectRootObjectUnion": false,
       "replayReasoningContent": false,
       "requiresAssistantAfterToolResult": false,
@@ -244,6 +254,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "stripDeepseekSpecialTokens": false,
       "stripImageInput": false,
       "supportsDeveloperRole": false,
@@ -261,6 +272,8 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsToolChoice": true,
       "supportsUsageInStreaming": true,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
+      "zaiPreservedThinking": false,
       "zaiReasoningEffortDialect": false
     },
     "maxTokens": 128000
@@ -290,6 +303,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "streamMarkupHealingPattern": "thinking",
       "thinkingFormat": "openai",
       "toolStrictMode": "mixed",
@@ -303,14 +320,17 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "dropThinkingWhenReasoningEffort": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
       "isVercelGatewayHost": false,
       "nativeKimiK3Reasoning": false,
+      "neutralizeDeepseekSpecialTokens": false,
       "omitReasoningEffort": false,
       "qwenPreserveThinking": false,
       "qwenTemplateReasoningEffort": false,
       "reasoningDeltasMayBeCumulative": false,
+      "reasoningOpaqueReplay": false,
       "rejectRootObjectUnion": false,
       "replayReasoningContent": false,
       "requiresAssistantAfterToolResult": false,
@@ -321,6 +341,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "stripDeepseekSpecialTokens": false,
       "stripImageInput": false,
       "supportsDeveloperRole": false,
@@ -338,6 +359,8 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsToolChoice": true,
       "supportsUsageInStreaming": true,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
+      "zaiPreservedThinking": false,
       "zaiReasoningEffortDialect": false
     },
     "maxTokens": 128000
@@ -366,6 +389,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "thinkingFormat": "openai",
       "wireModelIdMode": "raw",
       "allowsSyntheticReasoningContentForToolCalls": true,
@@ -377,6 +404,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "disableReasoningWithTools": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "harmonyLeakMitigation": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
@@ -397,6 +425,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "storeResponses": false,
       "strictResponsesPairing": false,
       "stripDeepseekSpecialTokens": false,
@@ -418,7 +447,9 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSteering": false,
       "supportsStrictMode": false,
       "supportsToolChoice": true,
+      "uncachedInstructions": false,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
       "streamMarkupHealingPattern": "thinking"
     },
     "maxTokens": 128000
@@ -447,6 +478,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "thinkingFormat": "openai",
       "wireModelIdMode": "raw",
       "allowsSyntheticReasoningContentForToolCalls": true,
@@ -458,6 +493,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "disableReasoningWithTools": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "harmonyLeakMitigation": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
@@ -478,6 +514,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "storeResponses": false,
       "strictResponsesPairing": false,
       "stripDeepseekSpecialTokens": false,
@@ -499,7 +536,9 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSteering": false,
       "supportsStrictMode": false,
       "supportsToolChoice": true,
+      "uncachedInstructions": false,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
       "streamMarkupHealingPattern": "thinking"
     },
     "maxTokens": 128000
@@ -529,6 +568,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "streamMarkupHealingPattern": "thinking",
       "thinkingFormat": "openai",
       "toolStrictMode": "mixed",
@@ -542,14 +585,17 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "dropThinkingWhenReasoningEffort": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
       "isVercelGatewayHost": false,
       "nativeKimiK3Reasoning": false,
+      "neutralizeDeepseekSpecialTokens": false,
       "omitReasoningEffort": false,
       "qwenPreserveThinking": false,
       "qwenTemplateReasoningEffort": false,
       "reasoningDeltasMayBeCumulative": false,
+      "reasoningOpaqueReplay": false,
       "rejectRootObjectUnion": false,
       "replayReasoningContent": false,
       "requiresAssistantAfterToolResult": false,
@@ -560,6 +606,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "stripDeepseekSpecialTokens": false,
       "stripImageInput": false,
       "supportsDeveloperRole": false,
@@ -577,6 +624,8 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsToolChoice": true,
       "supportsUsageInStreaming": true,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
+      "zaiPreservedThinking": false,
       "zaiReasoningEffortDialect": false
     },
     "maxTokens": 128000
@@ -629,6 +678,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -681,6 +731,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -733,6 +784,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 128000
@@ -785,6 +837,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 64000
@@ -837,6 +890,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSamplingParams": true,
       "supportsServerCompaction": false,
       "supportsThinkingBindingControls": false,
+      "supportsThinkingDisplayUpdates": false,
       "supportsTurnScopedSystem": false
     },
     "maxTokens": 128000
@@ -865,6 +919,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "thinkingFormat": "openai",
       "wireModelIdMode": "raw",
       "allowsSyntheticReasoningContentForToolCalls": true,
@@ -876,6 +934,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "disableReasoningWithTools": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "harmonyLeakMitigation": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
@@ -896,6 +955,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "storeResponses": false,
       "strictResponsesPairing": false,
       "stripDeepseekSpecialTokens": false,
@@ -917,7 +977,9 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSteering": false,
       "supportsStrictMode": false,
       "supportsToolChoice": true,
+      "uncachedInstructions": false,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
       "streamMarkupHealingPattern": "thinking"
     },
     "maxTokens": 128000
@@ -946,6 +1008,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "thinkingFormat": "openai",
       "wireModelIdMode": "raw",
       "allowsSyntheticReasoningContentForToolCalls": true,
@@ -957,6 +1023,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "disableReasoningWithTools": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "harmonyLeakMitigation": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
@@ -977,6 +1044,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "storeResponses": false,
       "strictResponsesPairing": false,
       "stripDeepseekSpecialTokens": false,
@@ -998,7 +1066,9 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSteering": false,
       "supportsStrictMode": false,
       "supportsToolChoice": true,
+      "uncachedInstructions": false,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
       "streamMarkupHealingPattern": "thinking"
     },
     "maxTokens": 16384
@@ -1027,6 +1097,10 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "reasoningContentField": "reasoning_content",
       "reasoningDisableMode": "lowest-effort",
       "reasoningEffortMap": {},
+      "samplingParameters": [
+        "temperature",
+        "top_p"
+      ],
       "thinkingFormat": "openai",
       "wireModelIdMode": "raw",
       "allowsSyntheticReasoningContentForToolCalls": true,
@@ -1038,6 +1112,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "disableReasoningWithTools": false,
       "emptyLengthFinishIsContextError": false,
       "filterReasoningHistory": false,
+      "foldUserAfterToolResult": false,
       "harmonyLeakMitigation": false,
       "includeEncryptedReasoning": true,
       "isOpenRouterHost": false,
@@ -1058,6 +1133,7 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "requiresThinkingAsText": false,
       "requiresToolResultName": false,
       "retryWithoutStrictOnGrammarError": false,
+      "splitToolCalls": false,
       "storeResponses": false,
       "strictResponsesPairing": false,
       "stripDeepseekSpecialTokens": false,
@@ -1079,7 +1155,9 @@ export const GITLAB_DUO_MODELS: readonly GitLabDuoModelRow[] = [
       "supportsSteering": false,
       "supportsStrictMode": false,
       "supportsToolChoice": true,
+      "uncachedInstructions": false,
       "usesOpenAIToolCallIdLimit": false,
+      "wrapToolResultJson": false,
       "streamMarkupHealingPattern": "thinking"
     },
     "maxTokens": 16384

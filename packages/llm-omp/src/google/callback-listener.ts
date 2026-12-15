@@ -8,17 +8,30 @@
  * serve only the rule's path, and settle one promise with the code the browser
  * delivered.
  *
- * The listener is the *fast* half of the sign-in: a human whose browser cannot
- * reach the loopback (a remote session) still gets through the paste prompt in
- * `src/google/auth.ts`, which races this listener.
+ * Shared by any route that hosts a Node loopback during OAuth (GitLab uses it;
+ * Devin reuses {@link parseCallbackUrl}). The Google Cloud Code Assist OAuth
+ * routes that originally owned this listener were removed with omp 19.3+.
  *
  * @module dsh-llm-omp-transports/google/callback-listener
  */
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
-import { googleRedirectUri } from './route.js'
-import type { GoogleCallbackFacts } from './route.js'
+/** The loopback listener one route advertises as its redirect URI. */
+export interface GoogleCallbackFacts {
+  readonly hostname: string
+  /** Port the rule declares; the listener falls back to an ephemeral one when it is taken. */
+  readonly port: number
+  readonly path: string
+}
+
+/** The redirect URI one route advertises, on the port its listener actually got. */
+export function googleRedirectUri(
+  facts: { readonly callback: GoogleCallbackFacts },
+  port: number = facts.callback.port,
+): string {
+  return `http://${facts.callback.hostname}:${port}${facts.callback.path}`
+}
 
 /** A sign-in step that failed in a way the flow reports as `AUTH_FAILED`. */
 export class GoogleAuthError extends Error {

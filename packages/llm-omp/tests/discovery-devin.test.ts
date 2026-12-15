@@ -30,7 +30,7 @@ vi.mock('@oh-my-pi/pi-utils', () => ({
 
 import { fetchDevinModels } from '@oh-my-pi/pi-catalog/discovery/devin'
 import { DEVIN_MODELS } from '../src/catalog/devin.js'
-import type { CredentialRecordsLike } from '../src/cursor/credentials.js'
+import type { CredentialRecordsLike } from '../src/transport/credentials.js'
 import { DEVIN_CREDENTIAL_KEY } from '../src/devin/credentials.js'
 import { currentDevinRows, devinRows, refreshDevinRows } from '../src/devin/discovery.js'
 import { devinCatalogModels } from '../src/index.js'

@@ -4,8 +4,8 @@
 
 [![npm downloads](https://img.shields.io/npm/dm/dsh-keys-manager)](https://www.npmjs.com/package/dsh-keys-manager)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](https://www.npmjs.com/package/dsh-keys-manager)
-[![DSH](https://img.shields.io/badge/DSH-%5E0.2.2--rc.5-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933)](https://www.npmjs.com/package/dsh-keys-manager)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -29,9 +29,8 @@ manager.
   pasted key.
 - Two more sign in through the plugin's own bundled clients: Kilo and Z.AI
   Coding Plan.
-- Seven companion transport routes for providers the vendored pi-ai cannot
-  speak: Cursor, Devin, the two Google routes, Factory Droid, and the two
-  GitLab Duo routes.
+- Six companion transport routes for providers the vendored pi-ai cannot
+  speak: Devin, Antigravity CLI, Factory Droid, and the two GitLab Duo routes.
 
 **Interface**
 
@@ -133,10 +132,7 @@ Providers the vendored pi-ai cannot speak are served by the companion
 
 | Route | Sign-in | Refresh | Model rows |
 |---|---|---|---|
-| `cursor` | browser page + poll | on the credential seam | 123 |
 | `devin` | paste the landed callback URL, or import the Devin CLI seat key | none — sign in again | 1 seed, then the account's roster |
-| `google-gemini-cli` | loopback `8085` + paste fallback | on the credential seam | 7 |
-| `google-antigravity` | loopback `51121` + paste fallback | on the credential seam | 22 |
 | `factory-droid` | WorkOS device code (URL + user code) | one refresh in a 60 s window, keeps `orgId`/`region` | 77 |
 | `gitlab-duo` | PKCE loopback `localhost:8080/callback`, no port fallback, paste fallback | one refresh in a 60 s window | 16 |
 | `gitlab-duo-agent` | paste the `vscode://` URL | one refresh, echoes the `vscode` redirect | 1 |
@@ -144,27 +140,15 @@ Providers the vendored pi-ai cannot speak are served by the companion
 <details>
 <summary>Per-route notes</summary>
 
-- **Cursor** — streams text and reasoning and hands tool calls to DSH's tool
-  loop; images are refused with a typed error. The client presents Cursor's
-  vendor-internal OAuth identity.
 - **Devin** — no refresh. The browser sign-in derives an expiry from the token
   (JWT `exp` minus five minutes, else one year); the CLI import's seat key has
   none, so that row is a static bearer with a blank countdown column.
-- **Google routes** — both share one generated `lib/omp/google.mjs` artifact yet
-  keep separate grants, account rows and catalogs. The grant is
-  `{access, refresh, expires, projectId, email?}`; sign-in resolves the Cloud
-  project the route bills, and a `legacy-tier` or paid account whose project
-  cannot be discovered is asked for it in the sign-in panel — `GOOGLE_CLOUD_PROJECT`
-  (or `GOOGLE_CLOUD_PROJECT_ID`) in the host environment answers the same
-  question without the prompt, and declining both fails `AUTH_FAILED`. The
-  question belongs to `google-gemini-cli`; Antigravity onboards its free tier
-  instead. The two routes are not interchangeable accounts: `google-gemini-cli`
-  is the Google Cloud (Gemini Code Assist) route and needs a Cloud project — a
-  Google One subscription does not supply one — while `google-antigravity` runs
-  on a Google account's Antigravity entitlement, where Antigravity's own plans
-  (including the Google One AI plans) decide access. Neither route needs
-  Antigravity's `agy` CLI, and neither speaks ACP: omp ships that as a separate
-  `antigravity-cli` provider, which this plugin does not bundle.
+- **Antigravity CLI** — the `antigravity-cli` ACP route (login via `antigravity-login`).
+  Upstream omp 19.3+ removed the Cloud Code Assist OAuth providers
+  (`google-gemini-cli` / `google-antigravity`); those hub routes are gone here too.
+  This is not a rename of `google-gemini-cli`: different login, different wire,
+  different catalog. Gemini API key / Vertex are not reinvented in KeysManager.
+
 - **Factory Droid** — four wires behind one proxy, chosen by model id inside the
   artifact; rows carry no base URL and the account's residency
   (`orgId`/`region`) survives refresh.
@@ -230,7 +214,7 @@ Four groups, one pool:
 - **OAuth accounts** — 9 routes that join as an account instead of a pasted key:
   seven use pi-ai's own flows, `kilo` and `zai` are signed in by the plugin's
   bundled clients.
-- **Transport routes** — 7 routes the vendored pi-ai cannot speak, served by
+- **Transport routes** — 6 routes the vendored pi-ai cannot speak, served by
   `dsh-llm-omp-transports`.
 
 <details>
@@ -301,8 +285,8 @@ seven pi-ai rows are the provider's own grants. `kilo` is listed twice on
 purpose: the same route takes an API key as an extra built-in and an account
 through its bundled client.
 
-**Transport routes — 7** — `cursor`, `devin`, `google-gemini-cli`,
-`google-antigravity`, `factory-droid`, `gitlab-duo`, `gitlab-duo-agent`; sign-in,
+**Transport routes — 5** — `devin`, `antigravity-cli`,
+`factory-droid`, `gitlab-duo`, `gitlab-duo-agent`; sign-in,
 refresh and model detail live in [Transport routes](#transport-routes).
 
 </details>
@@ -328,7 +312,7 @@ yourself in the profile (`自定义` / Custom) is pooled like any built-in.
 |---|---|
 | [Development](docs/development.md) | build and dev workflow, repository layout |
 | [Release](docs/release.md) | CI checks and the npm release flow |
-| [Known limits](docs/known-limits.md) | current design boundaries, including the seven transport routes |
+| [Known limits](docs/known-limits.md) | current design boundaries, including the six transport routes |
 | [Transports package](packages/llm-omp/README.md) | Transport routes: support status, risks, build/test, release |
 
 Chinese: [README.zh-CN.md](README.zh-CN.md) · [开发](docs/development.zh-CN.md) ·

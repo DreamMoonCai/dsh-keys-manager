@@ -3,7 +3,7 @@
  * on top of {@link module:dsh-llm-omp-transports/omp-shim/pi-utils}.
  *
  * The provider multiplexes four wires, so it reaches more of the utility package
- * than the cursor/devin/google graphs: the SSE framers (`readSseJson`,
+ * than the devin graph: the SSE framers (`readSseJson`,
  * `readSseEvents`, `readSseJsonOrText` for its native Gemini wire), bounded
  * retries (`fetchWithRetry`), the extra-CA TLS wrappers, image metadata for the
  * vision guard, streaming JSON, app/install identity and the slugifier. Every
@@ -52,7 +52,7 @@ export const APP_URL: string = 'https://omp.sh/'
  * own wire sends `factory-cli/<version>`; the value is only read by the shared
  * header helpers of the providers it borrows.)
  */
-export const USER_AGENT = 'omp/18.12.3'
+export const USER_AGENT = 'omp/19.6.0'
 
 /** Application label for usage attribution, honouring the pin's `OMP_APP_NAME`. */
 export function getAppName(): string {

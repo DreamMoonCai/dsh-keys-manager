@@ -3,7 +3,7 @@
  * shim never needed (file, archive, process, socket) and the two Node-backed
  * pieces (`node:sqlite`, the OS lock). Everything here runs offline.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { Bun } from '../scripts/omp-shim/bun-global-antigravity.js'
-import { Database } from '../scripts/omp-shim/bun-sqlite.js'
+import { Database, openSqliteReader } from '../scripts/omp-shim/bun-sqlite.js'
 import { FileLock } from '../scripts/omp-shim/pi-natives.js'
 
 const scratch = mkdtempSync(join(tmpdir(), 'llm-omp-antigravity-'))
@@ -153,6 +153,41 @@ describe('bun-sqlite', () => {
     db.close()
 
     expect(readFileSync(path).byteLength).toBeGreaterThan(0)
+  })
+
+  it('passes positional parameters through run, as VACUUM INTO ? needs', () => {
+    const path = join(scratch, 'run-source.db')
+    const copy = join(scratch, 'run-copy.db')
+    const db = new Database(path)
+    db.exec('CREATE TABLE trajectory_meta (cascade_id TEXT)')
+    db.exec("INSERT INTO trajectory_meta VALUES ('cascade-run')")
+
+    db.run('VACUUM INTO ?', [copy])
+    db.close()
+
+    const copied = openSqliteReader(copy)
+    expect(copied.query('SELECT cascade_id FROM trajectory_meta').get()).toEqual({ cascade_id: 'cascade-run' })
+    copied.close()
+  })
+
+  it('reads an existing store through openSqliteReader', () => {
+    const reader = openSqliteReader(join(scratch, 'conversations.db'))
+    expect(reader.query('SELECT count(*) AS n FROM trajectory_meta').get()).toEqual({ n: 1 })
+    reader.close()
+  })
+
+  it('reports SQLITE_CANTOPEN for a missing store without creating it', () => {
+    const missing = join(scratch, 'absent.db')
+    expect(existsSync(missing)).toBe(false)
+
+    let thrown: unknown
+    try {
+      openSqliteReader(missing)
+    } catch (error) {
+      thrown = error
+    }
+    expect((thrown as { code?: unknown } | undefined)?.code).toBe('SQLITE_CANTOPEN')
+    expect(existsSync(missing)).toBe(false)
   })
 })
 

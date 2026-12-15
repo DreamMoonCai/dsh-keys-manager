@@ -19,7 +19,11 @@ import {
   startCallbackListener,
 } from '../src/google/callback-listener.js'
 import type { CallbackListener } from '../src/google/callback-listener.js'
-import { GOOGLE_GEMINI_CLI_FACTS } from '../src/google/route.js'
+
+/** Minimal loopback facts for the shared listener tests (path/port only). */
+const TEST_CALLBACK_FACTS = {
+  callback: { hostname: '127.0.0.1', port: 8085, path: '/oauth2callback' },
+} as const
 
 /** Start a listener on an ephemeral port and always stop it. */
 async function withListener(
@@ -27,7 +31,7 @@ async function withListener(
   options: { expectedState?: string; port?: number } = {},
 ): Promise<void> {
   const listener = await startCallbackListener({
-    facts: GOOGLE_GEMINI_CLI_FACTS,
+    facts: TEST_CALLBACK_FACTS,
     expectedState: options.expectedState ?? 'state-1',
     port: options.port ?? 0,
   })
@@ -137,7 +141,7 @@ describe('loopback listener', () => {
     const held = await holdPort()
     try {
       const listener = await startCallbackListener({
-        facts: GOOGLE_GEMINI_CLI_FACTS,
+        facts: TEST_CALLBACK_FACTS,
         expectedState: 'state-1',
         port: held.port,
       })
@@ -158,7 +162,7 @@ describe('loopback listener', () => {
   it('closes the socket and settles when the attempt is cancelled', async () => {
     const controller = new AbortController()
     const listener = await startCallbackListener({
-      facts: GOOGLE_GEMINI_CLI_FACTS,
+      facts: TEST_CALLBACK_FACTS,
       expectedState: 'state-1',
       port: 0,
       signal: controller.signal,

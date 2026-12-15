@@ -282,6 +282,7 @@ export function renderHooks(slice) {
     '  value: {},',
     '  login: {},',
     '  refresh: {},',
+    '  signOut: {},',
     '  afterExchange: {',
     ...(binding === undefined
       ? []

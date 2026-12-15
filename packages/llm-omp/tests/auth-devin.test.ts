@@ -4,8 +4,7 @@
  * The protocol functions are driven by a stubbed `fetch`, so the PKCE mint, the
  * callback parser, the token exchange and the expiry derivation are exact
  * assertions rather than wall-clock scripts. The flow half is driven by a fake
- * authorization session (`notify`/`prompt`/`commit`), mirroring Cursor's flow
- * tests.
+ * authorization session (`notify`/`prompt`/`commit`).
  *
  * The copied endpoint facts are pinned against the installed omp sources in
  * `tests/build-devin.test.ts`; this file pins what the plugin itself sends.
@@ -24,7 +23,7 @@ import {
 } from '../src/devin/auth.js'
 import type { DevinFetch } from '../src/devin/auth.js'
 import { DEVIN_CREDENTIAL_KEY, createDevinAccess } from '../src/devin/credentials.js'
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../src/cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../src/transport/credentials.js'
 import { devinAuthorizationFlow } from '../src/index.js'
 import type { AuthorizationPrompt } from '../src/index.js'
 

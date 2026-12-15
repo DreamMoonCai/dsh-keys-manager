@@ -4,8 +4,8 @@
  *
  * omp ships TypeScript sources that import a Bun-oriented utility package; the
  * two login flows themselves are Node-portable (`fetch`, timers, crypto). The
- * build swaps that package for this module, the same way the Cursor transport
- * bundle does (`packages/llm-omp/scripts/omp-shim/pi-utils.ts`), but the
+ * build swaps that package for this module, the same way the transport bundles
+ * do (`packages/llm-omp/scripts/omp-shim/pi-utils.ts`), but the
  * surface is smaller: a sign-in needs env access, logging and three error
  * predicates, not the streaming JSON parser.
  *
@@ -17,6 +17,74 @@
  * @module dsh-keys-manager/omp-oauth/omp-shim/pi-utils
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { randomUUID } from 'node:crypto'
+
+// 19.4.9 pi-ai error graph. Copied from @oh-my-pi/pi-utils/fetch-retry
+// because re-exporting that subpath cycles back into this oauth shim.
+const TRANSIENT_ERRNO_CODES =
+  "E(?:PROTO|TIMEOUT|TIMEDOUT|NOTFOUND|NETUNREACH|HOSTUNREACH|AI_AGAIN|CONNABORTED|CONNREFUSED|CONNRESET|PIPE)|UND_ERR_(?:BODY_TIMEOUT|CLOSED|CONNECT_TIMEOUT|HEADERS_TIMEOUT|SOCKET)"
+const TRANSIENT_ERRNO_CODE_PATTERN = new RegExp('^(?:' + TRANSIENT_ERRNO_CODES + ')$', 'i')
+
+export function isTransientErrnoCode(code: string): boolean {
+  return TRANSIENT_ERRNO_CODE_PATTERN.test(code)
+}
+
+export function hasTransientErrnoCode(error: unknown, depth = 0): boolean {
+  if (depth > 2 || typeof error !== 'object' || error === null) return false
+  if ('code' in error && typeof error.code === 'string' && isTransientErrnoCode(error.code)) return true
+  return 'cause' in error && error.cause !== undefined ? hasTransientErrnoCode(error.cause, depth + 1) : false
+}
+
+const SEC = 1000
+const MIN = 60 * SEC
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+
+/** Narrow unknown to a plain object record, else null (pin `asRecord`). */
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null
+}
+
+/** Human-readable duration (pin `formatDuration`). */
+export function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0ms'
+  if (ms < SEC) return `${Math.floor(ms)}ms`
+  if (ms < MIN) {
+    const tenths = Math.round(ms / 100)
+    return tenths < 600 ? `${(tenths / 10).toFixed(1)}s` : '1m'
+  }
+  if (ms < HOUR) {
+    const mins = Math.floor(ms / MIN)
+    const secs = Math.floor((ms % MIN) / SEC)
+    return secs > 0 ? `${mins}m${secs}s` : `${mins}m`
+  }
+  if (ms < DAY) {
+    const hours = Math.floor(ms / HOUR)
+    const mins = Math.floor((ms % HOUR) / MIN)
+    return mins > 0 ? `${hours}h${mins}m` : `${hours}h`
+  }
+  const days = Math.floor(ms / DAY)
+  const hours = Math.floor((ms % DAY) / HOUR)
+  return hours > 0 ? `${days}d${hours}h` : `${days}d`
+}
+
+/** Human-readable byte size (pin `formatBytes`). */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)}GB`
+}
+
+let cachedInstallId: string | undefined
+
+/** Per-process install id (the pin persists one; oauth must not write disk). */
+export function getInstallId(): string {
+  cachedInstallId ??= randomUUID()
+  return cachedInstallId
+}
+
 
 /** Environment accessor omp reads as a record (`$env.KEY`). */
 export const $env: Record<string, string | undefined> = new Proxy(

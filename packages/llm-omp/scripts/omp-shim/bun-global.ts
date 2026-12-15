@@ -1,5 +1,5 @@
 /**
- * Node implementation of the `Bun` global object that the omp Cursor transport
+ * Node implementation of the `Bun` global object that the omp transports
  * graph reads directly (esbuild `inject` rewrites every free `Bun` identifier
  * to this module's export).
  *
@@ -26,6 +26,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, type BinaryLike, type BinaryToTextEncoding, type Hash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
+import { gunzipSync as nodeGunzipSync } from 'node:zlib'
 
 /** Values Bun's hashing members accept as input. */
 type HashInput = string | ArrayBuffer | ArrayBufferView
@@ -214,6 +215,16 @@ export const Bun = {
     const bytes = toBytes(data)
     await writeFile(destination, bytes)
     return bytes.byteLength
+  },
+  /**
+   * `Bun.gunzipSync`, backed by `node:zlib`. 19.4.10 moved the Devin Connect
+   * frame and unary-response gzip decoding from `import { gunzipSync } from
+   * 'node:zlib'` to the Bun global, which Node does not define. The result is a
+   * plain `Uint8Array` like Bun's, not a `Buffer`.
+   */
+  gunzipSync: (data: Uint8Array | ArrayBuffer): Uint8Array => {
+    const out = nodeGunzipSync(data instanceof ArrayBuffer ? new Uint8Array(data) : data)
+    return new Uint8Array(out.buffer, out.byteOffset, out.byteLength)
   },
 }
 

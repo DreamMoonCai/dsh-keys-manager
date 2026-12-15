@@ -58,16 +58,16 @@ export const QUOTA_TTL_MS = 375_000
 export const QUOTA_RETRY_MS = 10 * 60 * 1000
 
 /** Short window labels; technical abbreviations, identical in both locales. */
-export const QUOTA_WINDOW_LABEL: Record<QuotaWindowId, string> = { session: '5h', week: 'W' }
+export const QUOTA_WINDOW_LABEL: Record<QuotaWindowId, string> = { session: '5h', week: 'W', month: 'M' }
 
-const QUOTA_WINDOW_ORDER: readonly QuotaWindowId[] = ['session', 'week']
+const QUOTA_WINDOW_ORDER: readonly QuotaWindowId[] = ['session', 'week', 'month']
 
 /** Whole percentage the card prints; clamped so a hostile fraction cannot print 140%. */
 export function quotaPercent(fraction: number): number {
   return Math.min(100, Math.max(0, Math.round(fraction * 100)))
 }
 
-/** The windows a row can render, in session-then-week order. */
+/** The windows a row can render, shortest first; the renderer reverses it so the monthly window leads. */
 export function quotaWindows(quota: QuotaView | undefined): QuotaWindowView[] {
   if (quota === undefined || quota.status !== 'ok') return []
   return QUOTA_WINDOW_ORDER.map(id => quota.windows.find(window => window.id === id)).filter(

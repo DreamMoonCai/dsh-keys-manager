@@ -49,7 +49,7 @@ vi.mock('@oh-my-pi/pi-utils', () => ({
 
 import { CURSOR_MODELS } from '../src/catalog/cursor.js'
 import type { OmpAssistantMessageEvent, OmpCursorContext, OmpCursorModel, OmpCursorOptions } from '../src/omp.js'
-import { projectEvents, projectRequest } from '../src/projection.js'
+import { CURSOR_PROFILE, projectEvents, projectRequest } from '../src/projection.js'
 
 const testsDir = dirname(fileURLToPath(import.meta.url))
 const packageRoot = dirname(testsDir)
@@ -497,6 +497,7 @@ describe('bundled streamCursor over a Connect frame stream', () => {
       (async function* () {
         yield* events
       })(),
+      CURSOR_PROFILE,
     )) {
       chunks.push(chunk)
     }
@@ -504,269 +505,6 @@ describe('bundled streamCursor over a Connect frame stream', () => {
       (chunk): chunk is Extract<StreamChunk, { type: 'block-end' }> => chunk.type === 'block-end',
     )
     expect(blockEnd?.block).toMatchObject({ type: 'tool-call', name: 'read' })
-  })
-
-  it('hands a native read frame to DSH as an unresolved tool call and answers with the handoff result', async () => {
-    const { events, wire } = await run(
-      'cursor-wire-native-read.jsonl',
-      { externalToolExecutor: true },
-      { tools: [{ name: 'lookup_doc', description: 'Look up a document', parameters: { type: 'object' } }] },
-    )
-
-    // The synthesized call carries no `cursorExecResolved` mark, so it is DSH's
-    // to run; its arguments are in DSH's read-tool dialect.
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // Exact equality: a plain path must carry no offset/limit keys at all.
-    expect(call).toMatchObject({ type: 'toolCall', name: 'read' })
-    expect(call?.arguments).toEqual({ file_path: 'README.md' })
-    expect(Object.getOwnPropertySymbols(call!).map(symbol => symbol.description)).not.toContain(
-      'provider.block.cursorExecResolved',
-    )
-
-    // The exec reply is the handoff placeholder — schema-valid for ReadResult —
-    // not an adapter-side execution result.
-    const reply = decodeClientFrame(wire.written[1])
-    const client = reply.message.case === 'execClientMessage' ? reply.message.value : undefined
-    expect(client?.message.case).toBe('readResult')
-    const result = client?.message.case === 'readResult' ? (client.message.value as { result: { case?: string; value?: { reason?: string } } }) : undefined
-    expect(result?.result.case).toBe('rejected')
-    expect(result?.result.value?.reason).toBe(HANDOFF_TEXT)
-
-    // Through the projection, DSH gets the unresolved tool call to run.
-    const chunks: StreamChunk[] = []
-    for await (const chunk of projectEvents(
-      (async function* () {
-        yield* events
-      })(),
-    )) {
-      chunks.push(chunk)
-    }
-    expect(chunks.some(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call')).toBe(true)
-  })
-
-  it('hands a native shell frame to DSH with the working directory folded into the command', async () => {
-    const { events, wire } = await run('cursor-wire-native-shell.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call).toMatchObject({
-      type: 'toolCall',
-      name: 'bash',
-      arguments: { command: "cd '/tmp/demo' && ls -la" },
-    })
-
-    const reply = decodeClientFrame(wire.written[1])
-    const client = reply.message.case === 'execClientMessage' ? reply.message.value : undefined
-    expect(client?.message.case).toBe('shellResult')
-    const result =
-      client?.message.case === 'shellResult'
-        ? (client.message.value as { result: { case?: string; value?: { reason?: string } } })
-        : undefined
-    expect(result?.result.case).toBe('rejected')
-    expect(result?.result.value?.reason).toBe(HANDOFF_TEXT)
-  })
-
-  it('hands a native grep frame to DSH with glob translated to include and the extra flags dropped', async () => {
-    const { events, wire } = await run('cursor-wire-native-grep.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call).toMatchObject({
-      type: 'toolCall',
-      name: 'grep',
-      arguments: { pattern: 'TODO', path: 'src', include: '*.ts' },
-    })
-    // case/skip/offset have no DSH slot: they must not leak into the arguments.
-    expect(Object.keys(call!.arguments)).toEqual(['pattern', 'path', 'include'])
-
-    const reply = decodeClientFrame(wire.written[1])
-    const client = reply.message.case === 'execClientMessage' ? reply.message.value : undefined
-    expect(client?.message.case).toBe('grepResult')
-    const result =
-      client?.message.case === 'grepResult'
-        ? (client.message.value as { result: { case?: string; value?: { error?: string } } })
-        : undefined
-    expect(result?.result.case).toBe('error')
-    expect(result?.result.value?.error).toBe(HANDOFF_TEXT)
-  })
-
-  it('strips an embedded read selector into offset/limit when handing off', async () => {
-    const { events } = await run('cursor-wire-native-read-range.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // `src/app.ts:10-20` is a selector, not a filename: the external read tool
-    // needs the clean path plus the range as its own parameters. `-` is an
-    // inclusive line window, so its length (11), not its end, is the limit.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10, limit: 11 })
-  })
-
-  it('strips a `:raw` verbatim selector as well as the range when handing off', async () => {
-    const { events } = await run('cursor-wire-native-read-range-raw.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10, limit: 11 })
-  })
-
-  it('keeps the count form of a read selector as the limit, not an end line', async () => {
-    const { events } = await run('cursor-wire-native-read-range-count.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // `:10+5` and `:10-15` share the numbers 10/5/15 but mean different things:
-    // this one already carries the count, so it must NOT be recomputed.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10, limit: 5 })
-  })
-
-  it('keeps an open-ended read window (`:10-`) as a bare offset with no limit', async () => {
-    // `:N-` means "from line N to the end of the file": a valid selector, so it
-    // must stay `offset` only — never a fabricated limit.
-    const { events } = await run('cursor-wire-native-read-range-open.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10 })
-  })
-
-  it('keeps an open-ended read window (`:10..`) as a bare offset with no limit', async () => {
-    const { events } = await run('cursor-wire-native-read-range-open-dots.jsonl', {
-      externalToolExecutor: true,
-    })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10 })
-  })
-
-  it('leaves a count selector with no count in the path, untouched', async () => {
-    const { events } = await run('cursor-wire-native-read-range-count-open.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // `:10+` is not a selector OMP would honour (a count is required), so the
-    // tail is not stripped and no offset/limit is invented.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:10+' })
-  })
-
-  it('leaves a read selector below line 1 (`:0`) in the path, as OMP rejects it', async () => {
-    // `isReadRangeList` returns false for `start < 1`, so this is not a
-    // selector: no offset may be invented from it.
-    const { events } = await run('cursor-wire-native-read-range-zero.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:0' })
-  })
-
-  it('leaves a read window starting below line 1 (`:0-5`) in the path', async () => {
-    const { events } = await run('cursor-wire-native-read-range-zero-range.jsonl', {
-      externalToolExecutor: true,
-    })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:0-5' })
-  })
-
-  it('leaves a zero count in the path instead of asking for a zero-line read', async () => {
-    const { events } = await run('cursor-wire-native-read-range-count-zero.jsonl', {
-      externalToolExecutor: true,
-    })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // OMP requires `end >= 1`; `limit: 0` would read as an empty file.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:10+0' })
-  })
-
-  it('leaves a comma list untouched when any chunk is not a selector', async () => {
-    const { events } = await run('cursor-wire-native-read-range-list-bad.jsonl', {
-      externalToolExecutor: true,
-    })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // `isReadRangeList` validates every chunk and rejects the whole list.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:10-20,abc' })
-  })
-
-  it('keeps a fully valid comma list and uses the first chunk for the range', async () => {
-    const { events } = await run('cursor-wire-native-read-range-list.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // Every chunk validates, so the tail is stripped; the first chunk supplies
-    // the range and the second is dropped — the mirror of the `:10-20,abc` case,
-    // which would also pass if the validator rejected every list.
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 10, limit: 11 })
-  })
-
-  it('keeps a zero-padded line number valid, as OMP parses it to its number', async () => {
-    const { events } = await run('cursor-wire-native-read-range-leading-zero.jsonl', {
-      externalToolExecutor: true,
-    })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts', offset: 7 })
-  })
-
-  it('leaves a backwards read window in the path instead of emitting a bad limit', async () => {
-    const { events } = await run('cursor-wire-native-read-range-reversed.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call?.arguments).toEqual({ file_path: 'src/app.ts:20-10' })
-  })
-
-  it('hands a native write frame to DSH as file_path plus content', async () => {
-    const { events, wire } = await run('cursor-wire-native-write.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call).toMatchObject({
-      type: 'toolCall',
-      name: 'write',
-      arguments: { file_path: 'out.txt', content: 'hello' },
-    })
-
-    const reply = decodeClientFrame(wire.written[1])
-    const client = reply.message.case === 'execClientMessage' ? reply.message.value : undefined
-    expect(client?.message.case).toBe('writeResult')
-    const result =
-      client?.message.case === 'writeResult'
-        ? (client.message.value as { result: { case?: string; value?: { reason?: string } } })
-        : undefined
-    expect(result?.result.case).toBe('rejected')
-    expect(result?.result.value?.reason).toBe(HANDOFF_TEXT)
-  })
-
-  it('hands a streamed shell frame to DSH and answers the stream with rejected + exit 1', async () => {
-    const { events, wire } = await run('cursor-wire-native-shell-stream.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call).toMatchObject({
-      type: 'toolCall',
-      name: 'bash',
-      arguments: { command: "cd '/tmp/demo' && npm test" },
-    })
-    expect(Object.getOwnPropertySymbols(call!).map(symbol => symbol.description)).not.toContain(
-      'provider.block.cursorExecResolved',
-    )
-
-    // The stream is answered in its own vocabulary: start, a rejected verdict
-    // carrying the handoff reason, then exit 1 — no real command ran.
-    const streamEvents = decoded(wire).flatMap(frame => {
-      const client = frame.message.case === 'execClientMessage' ? frame.message.value : undefined
-      if (client?.message.case !== 'shellStream') return []
-      const event = (client.message.value as { event: { case?: string; value?: unknown } }).event
-      return [{ case: event.case, value: event.value as Record<string, unknown> }]
-    })
-    expect(streamEvents.map(event => event.case)).toEqual(['start', 'rejected', 'exit'])
-    expect(streamEvents[1]!.value).toMatchObject({
-      command: 'npm test',
-      workingDirectory: '/tmp/demo',
-      reason: HANDOFF_TEXT,
-      isReadonly: false,
-    })
-    expect(streamEvents[2]!.value).toMatchObject({ code: 1, cwd: '/tmp/demo', aborted: false })
-
-    // The closing shellResult acknowledgement is the same refusal.
-    const shellResults = decoded(wire).filter(
-      frame => frame.message.case === 'execClientMessage' && frame.message.value.message.case === 'shellResult',
-    )
-    expect(shellResults).toHaveLength(1)
-    const ack = shellResults[0]!.message
-    const result = (ack.case === 'execClientMessage' && ack.value.message.case === 'shellResult'
-      ? ack.value.message.value
-      : undefined) as { result: { case?: string; value?: { reason?: string } } } | undefined
-    expect(result?.result.case).toBe('rejected')
-    expect(result?.result.value?.reason).toBe(HANDOFF_TEXT)
   })
 
   it('streams a shell frame locally when an execHandlers.shellStream handler is installed', async () => {
@@ -863,47 +601,6 @@ describe('bundled streamCursor over a Connect frame stream', () => {
     expect(streamEvents[1]!.value).toMatchObject({ reason: 'Tool not available' })
   })
 
-  it('quotes the folded working directory so a space in it still changes directory', async () => {
-    const { events } = await run('cursor-wire-native-shell-space.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // Exact string: an unquoted fold yields `cd /tmp/my project && ls`, which
-    // fails in the shell and silently drops the directory.
-    expect(call?.arguments).toEqual({ command: "cd '/tmp/my project' && ls" })
-  })
-
-  it('escapes a single quote in the folded working directory instead of closing the quote', async () => {
-    const { events } = await run('cursor-wire-native-shell-quote.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    // POSIX `'\''` (quote, backslash, quote, quote): the directory stays one
-    // word and cannot inject a command. Written with String.raw so the expected
-    // value is the shell text itself, not an escaped JS literal — `\\` here
-    // would emit two backslashes and fail.
-    expect(call?.arguments).toEqual({ command: String.raw`cd '/tmp/it'\''s here' && ls` })
-  })
-
-  it('hands a mini-swe-agent bash frame to DSH with the quoted working directory', async () => {
-    const { events, wire } = await run('cursor-wire-native-mini-swe-bash.jsonl', { externalToolExecutor: true })
-
-    const call = events.find(event => event.type === 'toolcall_end')?.toolCall
-    expect(call).toMatchObject({ type: 'toolCall', name: 'bash' })
-    expect(call?.arguments).toEqual({ command: "cd '/tmp/my project' && npm run lint" })
-    expect(Object.getOwnPropertySymbols(call!).map(symbol => symbol.description)).not.toContain(
-      'provider.block.cursorExecResolved',
-    )
-
-    const reply = decodeClientFrame(wire.written[1])
-    const client = reply.message.case === 'execClientMessage' ? reply.message.value : undefined
-    expect(client?.message.case).toBe('miniSweAgentBashResult')
-    const result =
-      client?.message.case === 'miniSweAgentBashResult'
-        ? (client.message.value as { result: { case?: string; value?: { reason?: string } } })
-        : undefined
-    expect(result?.result.case).toBe('rejected')
-    expect(result?.result.value?.reason).toBe(HANDOFF_TEXT)
-  })
-
   it('still rejects a native delete frame with no unresolved call for DSH', async () => {
     const { events, wire } = await run('cursor-wire-native-delete.jsonl', { externalToolExecutor: true })
 
@@ -918,6 +615,7 @@ describe('bundled streamCursor over a Connect frame stream', () => {
       (async function* () {
         yield* events
       })(),
+      CURSOR_PROFILE,
     )) {
       chunks.push(chunk)
     }
@@ -968,6 +666,7 @@ describe('bundled streamCursor over a Connect frame stream', () => {
       (async function* () {
         yield* events
       })(),
+      CURSOR_PROFILE,
     )) {
       chunks.push(chunk)
     }

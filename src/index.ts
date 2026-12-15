@@ -15,7 +15,6 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomBytes } from 'node:crypto'
-import { CURSOR_ROUTE, cursorCatalogModels } from 'dsh-llm-omp-transports'
 import * as transportModule from 'dsh-llm-omp-transports'
 import type { TransportCatalogModel } from 'dsh-llm-omp-transports'
 import { mergeModelCapabilities, repairModelCapabilities as repairModelRows, sanitizeReasoningEfforts } from './capabilities.js'
@@ -143,8 +142,8 @@ const INTENTIONAL_REMOVAL_TTL_MS = 5_000
 export const OAUTH_GRANT_RECORD_SCOPE = 'llm-pi-ai'
 /**
  * The credential-record scope the llm-omp transports package owns: one
- * `llm-omp-transports/<route>` grant per transport route (its
- * `CURSOR_CREDENTIAL_KEY` is `llm-omp-transports/cursor`). Keys Manager reads
+ * `llm-omp-transports/<route>` grant per transport route (devin's key is
+ * `llm-omp-transports/devin`). Keys Manager reads
  * those records to list/verify an account and deletes one on removal; it
  * never writes one and never projects one into `llm-pi-ai/<provider>`, so a
  * transport route keeps serving from its own adapter-owned credential.
@@ -797,8 +796,8 @@ function transportAccountOf(flow: AuthorizationFlowEntry, record: CredentialReco
   const status: TransportAccountStatus = grant === undefined
     ? record === undefined ? 'signed-out' : 'needs-reauth'
     : grant.expires === undefined
-      // Only the devin resolver serves an expiry-less record; cursor's needs a
-      // dated grant and throws on one, so there the row is not usable.
+      // Only the devin resolver serves an expiry-less record; the other routes
+      // need a dated grant, so there the row is not usable.
       ? route === DEVIN_ROUTE ? 'active' : 'needs-reauth'
       : grant.expires > now
         ? 'active'
@@ -834,10 +833,10 @@ const DEVIN_ROUTE = 'devin'
 /**
  * The catalog accessor each transport route ships in the transports package.
  *
- * One exported function per route, the `cursorCatalogModels`/`devinCatalogModels`
- * shape. An installed transport build may predate a route's export (every route
- * added after the installed build, including the Google pair, `factory-droid`
- * and the GitLab pair), so a probe can legitimately find nothing.
+ * One exported function per route, the `devinCatalogModels` shape. An installed
+ * transport build may predate a route's export (every route added after the
+ * installed build, including the Google pair, `factory-droid` and the GitLab
+ * pair), so a probe can legitimately find nothing.
  */
 /**
  * The catalog *refresh* accessor a transport route may ship.
@@ -853,8 +852,7 @@ const TRANSPORT_CATALOG_REFRESH: Readonly<Record<string, string>> = Object.freez
 
 const TRANSPORT_CATALOG_EXPORTS: Readonly<Record<string, string>> = Object.freeze({
   [DEVIN_ROUTE]: 'devinCatalogModels',
-  'google-gemini-cli': 'googleGeminiCliCatalogModels',
-  'google-antigravity': 'googleAntigravityCatalogModels',
+  'antigravity-cli': 'antigravityCliCatalogModels',
   'factory-droid': 'factoryDroidCatalogModels',
   'gitlab-duo': 'gitlabDuoCatalogModels',
   'gitlab-duo-agent': 'gitlabDuoAgentCatalogModels',
@@ -876,7 +874,6 @@ function transportCatalogOf(
   route: string,
   onMissing?: (route: string) => void,
 ): TransportCatalogModel[] {
-  if (route === CURSOR_ROUTE) return cursorCatalogModels()
   // Own keys only: a prototype-colliding id ("toString") must take the
   // missing-catalog path, not read an inherited value as an export name.
   const exportName = Object.hasOwn(TRANSPORT_CATALOG_EXPORTS, route) ? TRANSPORT_CATALOG_EXPORTS[route] : undefined

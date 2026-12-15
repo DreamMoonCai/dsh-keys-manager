@@ -137,7 +137,7 @@ export interface StateDocument {
 
 /** One plan window projected into an account row. */
 /** The plan windows a card can render; the one declaration every layer imports. */
-export type QuotaWindowId = 'session' | 'week'
+export type QuotaWindowId = 'session' | 'week' | 'month'
 
 export interface QuotaWindowView {
   id: QuotaWindowId
@@ -254,9 +254,9 @@ export type TransportAccountStatus = 'active' | 'expired' | 'needs-reauth' | 'si
  * projection: the transports package's own adapter resolves the record.
  */
 export interface TransportAccountView {
-  /** Provider route the grant serves, e.g. 'cursor'. */
+  /** Provider route the grant serves, e.g. 'devin'. */
   id: string
-  /** The credential record holding the grant, e.g. 'llm-omp-transports/cursor'. */
+  /** The credential record holding the grant, e.g. 'llm-omp-transports/devin'. */
   scope: string
   displayName: string
   email?: string

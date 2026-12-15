@@ -146,12 +146,16 @@ function fractionFromCounts(used: number | undefined, limit: number | undefined)
 
 /** A span under a day is the session window; longer spans are the weekly pool. */
 const SESSION_MAX_MS = 24 * 60 * 60 * 1000
+/** A span this long is a monthly plan window. */
+const MONTH_MIN_MS = 25 * 24 * 60 * 60 * 1000
 
-function windowIdForSpan(spanMs: number): QuotaWindowId {
-  return spanMs < SESSION_MAX_MS ? 'session' : 'week'
+/** Classify a plan-window span; a caller with another session/week boundary passes it as `weekMs`. */
+function windowIdForSpan(spanMs: number, weekMs: number = SESSION_MAX_MS): QuotaWindowId {
+  if (spanMs >= MONTH_MIN_MS) return 'month'
+  return spanMs < weekMs ? 'session' : 'week'
 }
 
-/** Window span in milliseconds from a `duration` + unit pair (hours/days/weeks). */
+/** Window span in milliseconds from a `duration` + unit pair (hours/days/weeks/months). */
 function spanFromDuration(duration: number | undefined, unit: string): number | undefined {
   if (duration === undefined || unit.length === 0) return undefined
   const upper = unit.toUpperCase()
@@ -159,6 +163,7 @@ function spanFromDuration(duration: number | undefined, unit: string): number | 
   if (upper.includes('HOUR')) return duration * 3_600_000
   if (upper.includes('DAY')) return duration * 86_400_000
   if (upper.includes('WEEK')) return duration * 7 * 86_400_000
+  if (upper.includes('MONTH')) return duration * 30 * 86_400_000
   return undefined
 }
 
@@ -213,7 +218,7 @@ export const codexQuotaProbe: QuotaProbe = async ({ token, accountId, signal, fe
       if (usedFraction === undefined || resetsAt === undefined) return
       const seconds = toNumber(row.limit_window_seconds ?? row.limitWindowSeconds)
       const id: QuotaWindowId =
-        seconds === undefined ? fallback : seconds >= WEEK_SECONDS_THRESHOLD ? 'week' : 'session'
+        seconds === undefined ? fallback : windowIdForSpan(seconds * 1000, WEEK_SECONDS_THRESHOLD * 1000)
       windows.set(id, tighterWindow(windows.get(id), { id, usedFraction, resetsAt }))
     }
     add(rateLimit.primary_window, 'session')
@@ -230,7 +235,8 @@ function resetAfterSeconds(seconds: number | undefined): number | undefined {
  * Z.AI / Zhipu GLM coding-plan quota. The key is sent verbatim, with no
  * `Bearer` prefix, and `percentage` is USED percent. `unit` 3 = hours,
  * 4 = days, 5 = months, 6 = weeks; `TIME_LIMIT` buckets only map when their
- * unit says hours or weeks (the monthly MCP-call quota stays unmapped).
+ * unit says hours or weeks: a month-unit row is the MCP-call quota, not token
+ * usage, so it stays unmapped even though the model now carries `month`.
  */
 export const zaiQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
   const read = await readQuotaJson(
@@ -380,8 +386,9 @@ function resetAfterMs(ms: number | undefined): number | undefined {
 
 /**
  * OpenCode Go quota. `percent` is USED percent, `resetsAt` an ISO stamp, and
- * `status: 'rate-limited'` outranks the percent. The monthly window anchors on
- * the subscription anniversary, so it is deliberately not mapped to `week`.
+ * `status: 'rate-limited'` outranks the percent. The monthly window is
+ * display-only (ranking never reads it) and anchors on the subscription
+ * anniversary.
  */
 export const opencodeGoQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
   const read = await readQuotaJson(OPENCODE_GO_USAGE_URL, { Authorization: `Bearer ${token}` }, { fetch, signal })
@@ -399,6 +406,7 @@ export const opencodeGoQuotaProbe: QuotaProbe = async ({ token, signal, fetch })
     }
     add(usage.rolling, 'session')
     add(usage.weekly, 'week')
+    add(usage.monthly, 'month')
     return windows
   })
 }
@@ -446,11 +454,11 @@ export const commandcodeQuotaProbe: QuotaProbe = async ({ token, signal, fetch }
  * creditUsagePercent, isUnifiedBillingUser } }`; a fresh weekly period omits
  * the percent, which means 0 % used while that period is still open.
  *
- * Only an explicit WEEK period maps: this UI has `session` and `week` windows,
- * and a monthly included quota is neither. A unified-billing account needs a
- * second (default) billing payload to say which counter gates requests — this
- * probe reads the credits payload alone, so unified is `error` rather than a
- * week that may not apply.
+ * Only an explicit WEEK period maps: the monthly included quota lives on a
+ * second billing URL this probe does not read, so it is never relabelled as a
+ * week. A unified-billing account needs that second (default) payload to say
+ * which counter gates requests — this probe reads the credits payload alone, so
+ * unified is `error` rather than a week that may not apply.
  */
 export const xaiQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
   const read = await readQuotaJson(
@@ -493,9 +501,9 @@ export const xaiQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
  * (`five_hour` / `weekly` / `monthly`), `percentUsed` (USED percent) and an
  * ISO `resetsAt`.
  *
- * The monthly limit has no window in this UI (only `session` and `week`), so
- * it is dropped; an account whose only limit is monthly reads `error`. A 404
- * is Cline's "no ClinePass on this account" and stays `absent`.
+ * The monthly limit maps to the display-only `month` window (ranking never
+ * reads it). A 404 is Cline's "no ClinePass on this account" and stays
+ * `absent`.
  *
  * shortcut: the credit balance needs `/users/me` and then
  * `/users/{id}/balance` (two more calls) and is not a window; add it only if a
@@ -521,7 +529,7 @@ export const clineQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
       if (row === undefined) continue
       const id: QuotaWindowId | undefined = row.type === 'five_hour'
         ? 'session'
-        : row.type === 'weekly' ? 'week' : undefined
+        : row.type === 'weekly' ? 'week' : row.type === 'monthly' ? 'month' : undefined
       if (id === undefined) continue
       const usedFraction = fractionFromUsed(toNumber(row.percentUsed) ?? Number.NaN)
       const resetsAt = resetOf(row, ['resetsAt', 'resets_at'])
@@ -546,10 +554,6 @@ export const clineQuotaProbe: QuotaProbe = async ({ token, signal, fetch }) => {
  * Deliberately absent, each verified against a reference implementation:
  * - `ollama-cloud`: the pinned reference (oh-my-pi `packages/ai/src/usage/ollama.ts`)
  *   reports no standalone quota endpoint for Ollama.
- * - `cursor`: absent because its only usable numbers are a **monthly** billing
- *   bucket (`billingCycleEnd` / `usage-summary`), and this model has only
- *   `session`/`week`; a monthly period is never relabelled as a week. Adding it
- *   later needs a monthly window in the model, not a `week` relabel.
  * - `openrouter`: no reference in tokscale, magpie or oh-my-pi reads a usage
  *   endpoint, so `GET /api/v1/key`'s shape is unconfirmed and unshipped.
  *
@@ -622,10 +626,10 @@ export const factoryDroidQuotaProbe: QuotaProbe = async ({ token, orgId, region,
   const windows = [
     factoryDroidWindow(pool.fiveHour, 'session', fetchedAt),
     factoryDroidWindow(pool.weekly, 'week', fetchedAt),
+    factoryDroidWindow(pool.monthly, 'month', fetchedAt),
   ].filter((window): window is QuotaWindow => window !== undefined)
   if (windows.length === 0) {
-    // A monthly-only payload is not a week: never relabel it.
-    return { status: 'error', fetchedAt, windows: [], reason: 'no active five-hour or weekly window' }
+    return { status: 'error', fetchedAt, windows: [], reason: 'no active five-hour, weekly or monthly window' }
   }
   return { status: 'ok', fetchedAt, windows }
 }

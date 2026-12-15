@@ -2,7 +2,7 @@
  * JWT inspection shared by both routes' login flows.
  *
  * Both vendors mint a bearer the transport treats as opaque, but the expiry the
- * seam stores must be a number: Cursor reads `exp` with a five-minute skew and a
+ * seam stores must be a number: the resolvers read `exp` with a five-minute skew and a
  * one-hour fallback; Devin reads the same `exp` with the same skew and a
  * 365-day fallback (its KDL rule declares `expires "jwt" fallback-ms=31536000000`
  * and `refresh "none"`). Neither token is verified — this is bookkeeping, not

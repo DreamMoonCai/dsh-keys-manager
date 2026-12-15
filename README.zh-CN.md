@@ -4,8 +4,8 @@
 
 [![npm downloads](https://img.shields.io/npm/dm/dsh-keys-manager)](https://www.npmjs.com/package/dsh-keys-manager)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](https://www.npmjs.com/package/dsh-keys-manager)
-[![DSH](https://img.shields.io/badge/DSH-%5E0.2.2--rc.5-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933)](https://www.npmjs.com/package/dsh-keys-manager)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-0969DA)](https://www.npmjs.com/package/@deepseek-ai/dsh-llm)
 
 [English](README.md) | **简体中文**
 
@@ -23,7 +23,7 @@ DSH Keys Manager 是一个 DeepSeek Harness 插件，把一个提供商 API key 
 
 - 七家 pi-ai OAuth 提供商可以以账户身份入池，而不必粘贴 key。
 - 另有两条通过本插件自带的登录客户端入池：Kilo 与 Z.AI Coding Plan。
-- 随附七条传输路由，服务随附 pi-ai 无法支持的提供商：Cursor、Devin、两条 Google 路由、Factory Droid 与两条 GitLab Duo 路由。
+- 随附五条传输路由，服务随附 pi-ai 无法支持的提供商：Devin、Antigravity CLI、Factory Droid 与两条 GitLab Duo 路由。
 
 **界面**
 
@@ -89,10 +89,7 @@ dsh plugin --profile web link .
 
 | 路由 | 登录 | 刷新 | 模型行数 |
 |---|---|---|---|
-| `cursor` | 浏览器页面 + 轮询 | 在凭据 seam 上 | 123 |
 | `devin` | 粘贴浏览器最终落到的地址 | 无 —— 需重新登录 | 2 |
-| `google-gemini-cli` | 回环 `8085` + 粘贴兜底 | 在凭据 seam 上 | 7 |
-| `google-antigravity` | 回环 `51121` + 粘贴兜底 | 在凭据 seam 上 | 22 |
 | `factory-droid` | WorkOS 设备码（网址 + 用户码） | 60 秒窗口内刷新一次，保留 `orgId`/`region` | 77 |
 | `gitlab-duo` | PKCE 回环 `localhost:8080/callback`，无端口回落，可粘贴兜底 | 60 秒窗口内刷新一次 | 16 |
 | `gitlab-duo-agent` | 粘贴 `vscode://` 链接 | 刷新一次，回显 `vscode` 重定向 | 1 |
@@ -100,9 +97,12 @@ dsh plugin --profile web link .
 <details>
 <summary>各路由说明</summary>
 
-- **Cursor** —— 支持文本与推理流，把工具调用交给 DSH 的工具循环；遇到图片块以类型化错误拒绝。该客户端呈现 Cursor 厂商内部的 OAuth 身份。
 - **Devin** —— 没有刷新：记录是静态 bearer，有效期由令牌推导（JWT `exp` 减五分钟，否则一年）；没有可读有效期时行显示 `active`，倒计时列留空。
-- **两条 Google 路由** —— 共用一份生成的 `lib/omp/google.mjs` 产物，却各自保留独立的授权、账户行与模型目录。授权内容为 `{access, refresh, expires, projectId, email?}`；登录会解析该路由计费所用的 Google Cloud 项目，`legacy-tier` 或付费账户若无法发现项目则以 `AUTH_FAILED` 失败，直到设置 `GOOGLE_CLOUD_PROJECT`（或 `GOOGLE_CLOUD_PROJECT_ID`）。
+- **Antigravity CLI** —— `antigravity-cli` ACP 路由（经 `antigravity-login` 登录）。
+  上游 omp 19.3+ 已移除 Cloud Code Assist OAuth 提供商（`google-gemini-cli` /
+  `google-antigravity`），本仓库同步下线这两条 hub 路由。这不是 `google-gemini-cli`
+  的改名：登录、线路与目录均不同。KeysManager 不会在此重造 Gemini API key / Vertex 传输。
+
 - **Factory Droid** —— 一个代理背后是四套协议，由产物内的模型 id 选择；行上不带 base URL，账户的区域属性（`orgId`/`region`）在刷新后保留。
 - **GitLab Duo 一对** —— `gitlab-duo` 的 direct-access token 缓存以 GitLab token 为键，轮换后的 token 因此会未命中；`gitlab-duo-agent` 每个请求重新播种一条工作流并重放会话记录，而不是复用 socket。
 
@@ -208,7 +208,7 @@ $DSH_HOME/keys-manager/state.json
 
 两个插件签发的凭据是静态的，标记为 `signin:kilo` / `signin:zai-coding-plan`，不会向 `llm-pi-ai/<provider>` 写入任何内容；七条 pi-ai 行则是提供商自己的授权。`kilo` 出现两次是刻意的：同一条路由既可以作为插件额外内置路由收 API key，也可以通过自带客户端以账户身份入池。
 
-**传输路由 —— 7** —— `cursor`、`devin`、`google-gemini-cli`、`google-antigravity`、`factory-droid`、`gitlab-duo`、`gitlab-duo-agent`；登录、刷新与模型细节见[传输路由](#传输路由)。
+**传输路由 —— 5** —— `devin`、`antigravity-cli`、`factory-droid`、`gitlab-duo`、`gitlab-duo-agent`；登录、刷新与模型细节见[传输路由](#传输路由)。
 
 </details>
 
@@ -232,7 +232,7 @@ $DSH_HOME/keys-manager/state.json
 |---|---|
 | [开发](docs/development.zh-CN.md) | 构建与开发工作流、仓库布局 |
 | [发布](docs/release.zh-CN.md) | CI 检查与 npm 发布流程 |
-| [已知限制](docs/known-limits.zh-CN.md) | 当前设计边界，含七条传输路由 |
+| [已知限制](docs/known-limits.zh-CN.md) | 当前设计边界，含六条传输路由 |
 | [传输包（英文）](packages/llm-omp/README.md) | 传输路由：支持状态、风险、构建/测试与发布 |
 
 英文版本：[README.md](README.md) · [Development](docs/development.md) · [Release](docs/release.md) · [Known limits](docs/known-limits.md)。

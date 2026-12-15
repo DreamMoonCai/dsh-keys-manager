@@ -7,7 +7,7 @@
  * both halves — the flow writes the record, the adapter reads it through
  * {@link createFactoryDroidAccess} and forwards the scope as `oauthIdentity`. The pinned rule *has* a refresh
  * (`refresh { after-refresh hook="factory-droid-region" }`), so the resolver is
- * Cursor-shaped rather than Devin-shaped: a fresh grant answers without touching
+ * refresh-capable rather than Devin-shaped: a fresh grant answers without touching
  * the write path, an expiring one is renewed once under the store's per-key lock,
  * and a failure is fail-loud (`REAUTH_REQUIRED` / `MISSING_CREDENTIAL`), never a
  * silent retry with another identity.
@@ -17,7 +17,7 @@
 import { LlmError } from '@deepseek-ai/dsh-llm'
 
 import { FACTORY_DROID_CREDENTIAL_KEY } from '../adapter.js'
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../transport/credentials.js'
 import {
   FACTORY_DROID_CLIENT_ID,
   FACTORY_DROID_TOKEN_URL,
@@ -30,7 +30,7 @@ import type { FactoryDroidFetch, FactoryDroidGrant, FactoryDroidIdentity } from 
 /** The record this plugin owns; re-exported from the adapter where the route names it. */
 export { FACTORY_DROID_CREDENTIAL_KEY }
 
-/** How early a grant is renewed: enough for one in-flight turn, like Cursor's window. */
+/** How early a grant is renewed: enough for one in-flight turn to finish. */
 const REFRESH_WINDOW_MS = 60_000
 
 /** The payload this plugin writes into its grant record. */

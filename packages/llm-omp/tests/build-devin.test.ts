@@ -154,8 +154,7 @@ describe('generated devin table freshness', () => {
 
   it('projects the generated table for host-side surfaces', () => {
     // The root keys-manager's model picker needs the unfiltered rows; the shape
-    // is the same `TransportCatalogModel` and order `cursorCatalogModels()`
-    // projects from the Cursor table.
+    // is `TransportCatalogModel` in catalog order.
     const models = devinCatalogModels()
     expect(models).toEqual(DEVIN_MODELS.map(row => ({ id: row.id, name: row.name })))
     expect(Object.keys(models[0]!)).toEqual(['id', 'name'])

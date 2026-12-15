@@ -11,7 +11,7 @@ import {
   readAntigravityCliGrant,
 } from '../src/antigravity/credentials.js'
 import type { AntigravityCliGrant } from '../src/antigravity/credentials.js'
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../src/cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../src/transport/credentials.js'
 
 const NOW = 1_700_000_000_000
 

@@ -1,10 +1,10 @@
 /**
  * Generated Antigravity CLI model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@18.20.3` `src/models.json` key `antigravity-cli`
- * (7 rows, sha256:d183025c204d185d1a002fccfc2bd7afd39407c3b96062fa373e56947e1ccdaf). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
+ * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key `antigravity-cli`
+ * (9 rows, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
  *
- * The drift gate in `tests/build-google.test.ts` pins the same package version
+ * The drift gate in `tests/build-antigravity.test.ts` pins the same package version
  * and source hash, so an omp bump fails there before this table can describe
  * the wrong models.
  *
@@ -18,11 +18,11 @@ import type { GoogleModelRow } from '../omp.js'
 /** Provenance of {@link ANTIGRAVITY_CLI_MODELS}. */
 export const ANTIGRAVITY_CLI_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '18.20.3',
+  version: '19.6.0',
   file: 'src/models.json',
   key: 'antigravity-cli',
-  sourceHash: 'sha256:d183025c204d185d1a002fccfc2bd7afd39407c3b96062fa373e56947e1ccdaf',
-  rowCount: 7,
+  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
+  rowCount: 9,
 } as const
 
 /** Every Antigravity CLI model the pinned catalog serves, sorted by id. */
@@ -38,10 +38,10 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5
     },
     "reasoning": true,
     "identity": {
@@ -71,10 +71,10 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5
     },
     "reasoning": true,
     "identity": {
@@ -104,9 +104,9 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
+      "input": 0.75,
+      "output": 3.75,
+      "cacheRead": 0.075,
       "cacheWrite": 0
     },
     "reasoning": true,
@@ -137,9 +137,9 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
       "cacheWrite": 0
     },
     "reasoning": true,
@@ -169,9 +169,9 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
       "cacheWrite": 0
     },
     "reasoning": true,
@@ -201,9 +201,9 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "image"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075,
       "cacheWrite": 0
     },
     "reasoning": true,
@@ -224,6 +224,62 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
     }
   },
   {
+    "id": "gemini-4-neon",
+    "name": "Gemini 4 Neon",
+    "baseUrl": "https://antigravity.google",
+    "contextWindow": 1048576,
+    "maxTokens": 262144,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 3,
+      "output": 15,
+      "cacheRead": 0.15,
+      "cacheWrite": 0
+    },
+    "reasoning": true,
+    "identity": {
+      "class": "gemini",
+      "revision": "4.0.0"
+    },
+    "compat": {},
+    "thinking": {
+      "mode": "effort",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "requiresEffort": true
+    }
+  },
+  {
+    "id": "gemini-nano-banana-3",
+    "name": "Nano Banana 3",
+    "baseUrl": "https://antigravity.google",
+    "contextWindow": 131072,
+    "maxTokens": 65536,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 1.5,
+      "output": 30,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "reasoning": false,
+    "identity": {
+      "class": "gemini",
+      "revision": "3.0.0"
+    },
+    "compat": {}
+  },
+  {
     "id": "gpt-oss-120b-medium",
     "name": "GPT-OSS 120B (Medium)",
     "baseUrl": "https://antigravity.google",
@@ -233,8 +289,8 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
       "text"
     ],
     "cost": {
-      "input": 0,
-      "output": 0,
+      "input": 0.09,
+      "output": 0.36,
       "cacheRead": 0,
       "cacheWrite": 0
     },

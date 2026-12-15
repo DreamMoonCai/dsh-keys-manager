@@ -1,10 +1,10 @@
 /**
- * Node stand-ins for the `bun:*` built-in modules reachable from the omp Cursor
+ * Node stand-ins for the `bun:*` built-in modules reachable from the omp
  * transport graph.
  *
- * Nothing in the cursor path is expected to *call* these: they arrive through
- * shared omp utilities whose Bun-only branches the transport never takes on
- * Node. Every entry therefore refuses or no-ops instead of pretending to work —
+ * Nothing on the transport graphs this package builds is expected to *call*
+ * these: they arrive through shared omp utilities whose Bun-only branches the
+ * transport never takes on Node. Every entry therefore refuses or no-ops instead of pretending to work —
  * if the transport ever reaches one, the failure is loud rather than silent.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */

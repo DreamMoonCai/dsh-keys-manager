@@ -16,5 +16,17 @@ export { stableStringifyJson } from '@oh-my-pi/pi-utils/json'
 export { $which } from '@oh-my-pi/pi-utils/which'
 export { withFileLock } from '@oh-my-pi/pi-utils/file-lock'
 export { getAntigravityCliDir } from '@oh-my-pi/pi-utils/dirs'
+// 19.4.8's Antigravity reconcile imports images/shared, which reads these
+// pi-utils members from the package barrel. The barrel pulls dirs/natives, so
+// re-export the mime helpers from their subpath and reuse the factory-droid
+// USER_AGENT literal (drift-gated to omp/<pin>).
+export { base64ImageDataFailureReason, parseImageMetadata } from '@oh-my-pi/pi-utils/mime'
+export { matchesShakenText } from '@oh-my-pi/pi-utils/shake-text'
+export { USER_AGENT } from './pi-utils-factory-droid'
+// 19.5.0's Antigravity conversation store imports openSqliteReader from the
+// pi-utils barrel. The published sqlite module pulls bun:sqlite and the native
+// lock shim, which this Node build must not load, so the reader is the same
+// open-existing behavior on the bun-sqlite stand-in.
+export { openSqliteReader } from './bun-sqlite'
 
 export * from './pi-utils'

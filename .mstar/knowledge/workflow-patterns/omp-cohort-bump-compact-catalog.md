@@ -5,7 +5,7 @@ problem_type: workflow_issue
 category: workflow-patterns
 severity: medium
 plan_id: omp-pin-18-18-8-reasoning-efforts
-tags: [oh-my-pi, pi-catalog, compact-catalog, pin-bump, patch-port, drift-gates]
+tags: [oh-my-pi, pi-catalog, compact-catalog, pin-bump, drift-gates]
 ---
 
 # Bumping the @oh-my-pi cohort when the catalog format changes
@@ -16,16 +16,15 @@ generators or the identity drift gates stop building.
 ## Procedure
 
 1. Move the whole cohort (they are version-locked): the three direct `devDependencies` in both
-   manifests, every `@oh-my-pi/*` entry in `pnpm-workspace.yaml` `minimumReleaseAgeExclude`, and the
-   `patchedDependencies` key. `pnpm install --no-frozen-lockfile`.
-2. Re-generate the patch with `pnpm patch` + `pnpm patch-commit`; never hand-edit it. Prove fidelity by
-   comparing the added/removed line sequence against the previous patch — hunk headers and context lines
-   may move, the semantics may not.
-3. Rebuild the bundles so `scripts/omp-manifest.json` (and the root OAuth manifest) carry the new version
+   manifests and every `@oh-my-pi/*` entry in `pnpm-workspace.yaml` `minimumReleaseAgeExclude`.
+   There is no `patchedDependencies` entry. The Cursor exec-frame handoff patch was removed with
+   the retired `cursor` route and must not be reintroduced on a pin bump.
+   `pnpm install --no-frozen-lockfile`.
+2. Rebuild the bundles so `scripts/omp-manifest.json` (and the root OAuth manifest) carry the new version
    and fresh hashes. Build failures, not typecheck, are the real compatibility gate.
-4. Regenerate every committed table from the new pin, recalibrate literal measurements to the measured
+3. Regenerate every committed table from the new pin, recalibrate literal measurements to the measured
    value (never widen a ceiling), and re-point every wire-identity copy at what the pin now sends.
-5. Run root and transport `typecheck`/`build`/`test`.
+4. Run root and transport `typecheck`/`build`/`test`.
 
 ## What 18.18.8 changed under us (2026-11-11)
 
@@ -40,11 +39,14 @@ generators or the identity drift gates stop building.
 - **New module-scope runtime requirements** needed shim substitutions in the bundle: a `ws` stand-in
   (the responses client falls back to SSE, which is what these routes did anyway) and a well-formed
   empty catalog stand-in (the catalog module now validates the encoded shape at import).
-- **Wire identities moved silently**: Cursor's profile read became a Connect RPC
-  (`aiserver.v1.DashboardService/GetMe` comparing the token's full `sub` to `authId`), Antigravity's
-  `cl` and build version, Devin's `ideVersion`, Factory's CLI user agent and its dropped
-  `x-stainless-*` telemetry, Devin's 1 KiB compression floor, Antigravity's first-turn step numbering.
-  Each drift gate needs the new value **and** the pin's `path:line`.
+- **Wire identities moved silently** at 18.18.8. Cursor's profile read became a Connect RPC
+  (`aiserver.v1.DashboardService/GetMe` comparing the token's full `sub` to `authId`); that route
+  has since been retired and has no drift gate. The direct Cloud Code Assist Antigravity identities
+  (`cl`, build version, first-turn step numbering) went with that route; `antigravity-cli` is the
+  ACP path and its gate is the catalog, not those literals. The identities that still ship moved
+  too: Devin's `ideVersion` and its compression floor, and Factory's CLI user agent with its dropped
+  `x-stainless-*` telemetry. Each drift gate that still ships needs the new value **and** the pin's
+  `path:line`.
 - **Vocabulary**: an external-handoff turn now ends `done.reason: "toolUse"` instead of `"stop"`; check the
   consumer mapping (`projection.ts` `doneFinish`) before treating it as a behaviour change.
 

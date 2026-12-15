@@ -1,9 +1,9 @@
 /**
  * Adapter for the omp-owned routes this plugin serves.
  *
- * Two routes share one shape: the provider speaks its own agent protocol
- * (Cursor's `agent.v1.AgentService/Run`, Devin's Connect-framed
- * `GetChatMessage`) through an omp build artifact in `lib/omp/*.mjs`. The
+ * Each route shares one shape: the provider speaks its own agent protocol
+ * (Devin's Connect-framed `GetChatMessage`) through an omp build artifact in
+ * `lib/omp/*.mjs`. The
  * transport is injected rather than imported so this module stays free of the
  * bundled artifacts and tests can replay recorded event scripts. A
  * {@link TransportRoute} carries what differs per route: the catalog, the
@@ -23,6 +23,7 @@ import {
   ReasoningEffortId,
   resolveRetryPolicy,
 } from '@deepseek-ai/dsh-llm'
+import { normalizeApiKey } from '@deepseek-ai/dsh-credentials'
 import type {
   ContentBlock,
   GenerateOptions,
@@ -40,7 +41,6 @@ import { FACTORY_DROID_MODELS } from './catalog/factory-droid.js'
 import { GITLAB_DUO_MODELS } from './catalog/gitlab-duo.js'
 import { GITLAB_DUO_AGENT_MODELS } from './catalog/gitlab-duo-agent.js'
 import { ANTIGRAVITY_CLI_MODELS } from './catalog/antigravity-cli.js'
-import { GOOGLE_GEMINI_CLI_MODELS } from './catalog/google-gemini-cli.js'
 import { CURSOR_CREDENTIAL_KEY } from './cursor/credentials.js'
 import { DEVIN_CREDENTIAL_KEY } from './devin/credentials.js'
 import {
@@ -51,16 +51,14 @@ import {
   FACTORY_DROID_PROFILE,
   GITLAB_DUO_AGENT_PROFILE,
   GITLAB_DUO_PROFILE,
-  GOOGLE_GEMINI_CLI_PROFILE,
   abortedFinish,
+  projectRequest,
   projectDevinRequest,
   projectEvents,
   projectFactoryDroidRequest,
   projectGitLabDuoAgentRequest,
   projectGitLabDuoRequest,
   projectAntigravityCliRequest,
-  projectGoogleRequest,
-  projectRequest,
 } from './projection.js'
 import type { ProjectedImages, RouteProfile } from './projection.js'
 import type { OmpAssistantMessageEvent, OmpContext } from './omp.js'
@@ -83,34 +81,7 @@ import type {
   OmpGitLabDuoWorkflowOptions,
   OmpAntigravityCliModel,
   OmpAntigravityCliOptions,
-  OmpGoogleModel,
-  OmpGoogleOptions,
 } from './omp.js'
-
-/**
- * Judge one resolved API key, returning it trimmed.
- *
- * DSH 0.2.3 dropped `assertUsableApiKey` from `@deepseek-ai/dsh-llm`, and the
- * check is a blank test plus a printable-ASCII test, so this build keeps its own.
- * A key outside that set cannot reach any provider, because `fetch` refuses to
- * build the header; the reference name is what makes the refusal actionable.
- */
-function assertUsableApiKey(raw: string, pkg: string, ref: string): string {
-  const value = raw.trim()
-  if (value.length === 0) {
-    throw new LlmError(
-      `${pkg}: the API key resolved from ${ref} is blank; set ${ref} to the raw key`,
-      INVALID_CREDENTIAL_CODE,
-    )
-  }
-  if (!/^[\x21-\x7E]+$/.test(value)) {
-    throw new LlmError(
-      `${pkg}: the API key resolved from ${ref} contains characters no HTTP header can carry; set ${ref} to the raw key alone`,
-      INVALID_CREDENTIAL_CODE,
-    )
-  }
-  return value
-}
 
 /** The Cursor provider route this adapter owns. */
 export const CURSOR_ROUTE = 'cursor'
@@ -118,8 +89,6 @@ export const CURSOR_ROUTE = 'cursor'
 export const DEVIN_ROUTE = 'devin'
 /** The Antigravity ACP provider route this adapter owns. */
 export const ANTIGRAVITY_CLI_ROUTE = 'antigravity-cli'
-/** The Gemini CLI provider route this adapter owns. */
-export const GOOGLE_GEMINI_CLI_ROUTE = 'google-gemini-cli'
 /** The Factory Droid provider route this adapter owns. */
 export const FACTORY_DROID_ROUTE = 'factory-droid'
 /** The GitLab Duo proxy provider route this adapter owns. */
@@ -131,6 +100,15 @@ export const GITLAB_DUO_AGENT_ROUTE = 'gitlab-duo-agent'
 export const UNKNOWN_MODEL = 'UNKNOWN_MODEL'
 /** Machine code for a provider route this adapter does not serve. */
 export const UNKNOWN_PROVIDER = 'UNKNOWN_PROVIDER'
+
+function assertUsableApiKey(raw: string, pkg: string, ref: string): string {
+  const checked = normalizeApiKey(raw)
+  if (checked.ok) return checked.value
+  throw new LlmError(checked.reason === 'empty'
+    ? `${pkg}: the API key resolved from ${ref} is blank; set ${ref} to the raw key (the web Models page writes it) or export it in the launching environment`
+    : `${pkg}: the API key resolved from ${ref} contains characters no HTTP header can carry; set ${ref} to the raw key alone (the web Models page writes it)`,
+    INVALID_CREDENTIAL_CODE)
+}
 
 /**
  * Input modalities one advertised row carries.
@@ -238,7 +216,6 @@ export interface TransportRoute<Row extends TransportRow, Model, Options extends
     | 'factory-droid'
     | 'gitlab-duo'
     | 'gitlab-duo-agent'
-    | 'google-gemini-cli'
     | 'antigravity-cli'
   /** Models-page / provider-info display name. */
   readonly displayName: string
@@ -354,27 +331,6 @@ export const DEVIN_TRANSPORT_ROUTE: TransportRoute<DevinModelRow, OmpDevinModel,
   carries: ['text'],
   project: (row, options) => projectDevinRequest(row, options),
 }
-
-/**
- * The two Google routes' facts.
- *
- * One artifact serves both: `streamGoogleGeminiCli` dispatches on
- * `model.provider`, so only the profile, the catalog and the credential record
- * differ. The credential key is the route id under the package namespace
- * (`llm-omp-transports/<route>`), as it is for cursor and devin; the Google
- * resolver reads and writes those records.
- */
-export const GOOGLE_GEMINI_CLI_TRANSPORT_ROUTE: TransportRoute<GoogleModelRow, OmpGoogleModel, OmpGoogleOptions> = {
-  id: GOOGLE_GEMINI_CLI_ROUTE,
-  displayName: 'Google Gemini CLI',
-  credentialKey: `llm-omp-transports/${GOOGLE_GEMINI_CLI_ROUTE}`,
-  profile: GOOGLE_GEMINI_CLI_PROFILE,
-  models: GOOGLE_GEMINI_CLI_MODELS,
-  carries: ['text'],
-  project: (row, options) => projectGoogleRequest(row, GOOGLE_GEMINI_CLI_PROFILE, options),
-  efforts: row => row.thinking?.efforts,
-}
-
 
 /**
  * The Antigravity CLI (ACP) route's facts.
@@ -514,8 +470,8 @@ export interface OmpAdapterOptions<Model, Options extends TransportOptions, Row 
    * Resolve the route's bearer token for one request.
    *
    * @remarks
-   * Asynchronous because it reads (and, for Cursor, refreshes) the route's
-   * credential through the credentials seam. The request signal is forwarded
+   * Asynchronous because it reads (and may refresh) the route's credential
+   * through the credentials seam. The request signal is forwarded
    * so an aborted turn can abandon a refresh instead of writing it late. Tests
    * inject a fake.
    */
@@ -541,7 +497,7 @@ export interface OmpAdapterOptions<Model, Options extends TransportOptions, Row 
    * `inferenceRegion`) with the grant, and the transport needs it as
    * `options.oauthIdentity` to pick the EU host. The base class merges whatever
    * this returns into the transport options, so a route that has no such data
-   * (cursor, devin, google, gitlab) simply omits it — the ignored-field contract
+   * (devin, google, gitlab) simply omits it — the ignored-field contract
    * the design chose over a route-specific adapter subclass.
    */
   identity?: () => Promise<Readonly<Record<string, unknown>> | undefined>
@@ -587,8 +543,8 @@ interface OmpRouteAdapterConfig<Row extends TransportRow, Model, Options extends
  * @remarks
  * The per-turn order is fixed: refuse an already-aborted turn, resolve the row,
  * project the request (refusals must not pay a credential read), read the
- * credential, validate it, then stream. Cursor's grant can be refreshed under
- * that read; Devin's resolver only reads.
+ * credential, validate it, then stream. A route's resolver may refresh the
+ * grant under that read; Devin's resolver only reads.
  */
 abstract class OmpTransportAdapter<
   Row extends TransportRow,
@@ -639,9 +595,8 @@ abstract class OmpTransportAdapter<
    * The id is echoed back (`id: provider`) so a caller sees the route it named,
    * but only for a route this adapter owns: a foreign id raises
    * {@link UNKNOWN_PROVIDER} instead of answering another provider's id with
-   * this route's display name. That guard is a deliberate tightening over the
-   * Cursor adapter's first behaviour (it once returned a display name for any
-   * id); it applies to every route and is pinned in both directions.
+   * this route's display name. That guard applies to every route and is pinned
+   * in both directions.
    */
   override providerInfo(provider: string): LlmProviderInfo {
     this.assertRoute(provider)
@@ -696,8 +651,7 @@ abstract class OmpTransportAdapter<
   private async *call(options: GenerateOptions<string>): AsyncGenerator<StreamChunk> {
     // Read the live signal each time: it can abort while the credential is read.
     const aborted = (): boolean => options.signal?.aborted === true
-    // An already-cancelled turn must not pay a credential read (nor, once Cursor
-    // refreshes, a CAS write) or open a stream.
+    // An already-cancelled turn must not pay a credential read or open a stream.
     if (aborted()) {
       yield abortedFinish()
       return
@@ -737,7 +691,7 @@ abstract class OmpTransportAdapter<
       apiKey: accessKey,
       ...(extras === undefined ? {} : extras),
     } as Options
-    yield* projectEvents(this.config.transport(request.model, request.context, transportOptions), options.signal, this.config.route.profile)
+    yield* projectEvents(this.config.transport(request.model, request.context, transportOptions), this.config.route.profile, options.signal)
   }
 
   /**
@@ -785,8 +739,7 @@ abstract class OmpTransportAdapter<
       // absent `context` as "capacity not stated", which is the truth here.
       ...(row.contextWindow === undefined ? {} : { context: { contextWindow: row.contextWindow } }),
       // No `defaultMaxTokens`. The seam materializes that number into
-      // `maxTokens` on every request that omits one; Cursor's wire has no
-      // per-request output-cap field, and Devin's projection forwards an
+      // `maxTokens` on every request that omits one; Devin's projection forwards an
       // explicit `maxTokens` but the transport already defaults to the row's
       // `maxTokens`. Advertising a default would only promise a cap nothing
       // enforces. Both catalogs apply their cap from the model object.
@@ -827,17 +780,6 @@ export class OmpDevinAdapter extends OmpTransportAdapter<DevinModelRow, OmpDevin
     super({ route: DEVIN_TRANSPORT_ROUTE, ...options })
   }
 }
-
-/** The DSH llm adapter configuration for a Google route. */
-export type OmpGoogleAdapterConfig = OmpAdapterOptions<OmpGoogleModel, OmpGoogleOptions, GoogleModelRow>
-
-/** The Gemini CLI adapter: the bundled `streamGoogleGeminiCli` over the Gemini CLI catalog. */
-export class OmpGoogleGeminiCliAdapter extends OmpTransportAdapter<GoogleModelRow, OmpGoogleModel, OmpGoogleOptions> {
-  constructor(options: OmpGoogleAdapterConfig) {
-    super({ route: GOOGLE_GEMINI_CLI_TRANSPORT_ROUTE, ...options })
-  }
-}
-
 
 /** The Antigravity ACP adapter: the bundled `streamAntigravityCli` over the `agy` catalog. */
 export class OmpAntigravityCliAdapter extends OmpTransportAdapter<

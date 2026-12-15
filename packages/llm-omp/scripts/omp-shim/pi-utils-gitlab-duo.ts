@@ -28,6 +28,9 @@ export { slugify } from '@oh-my-pi/pi-utils/slugify'
 export { readJsonl, readSseEvents, readSseJson, readSseJsonOrText } from '@oh-my-pi/pi-utils/stream'
 export { resolveExtraCa, withExtraCaInit } from '@oh-my-pi/pi-utils/tls-fetch'
 export { asRecord, toError } from '@oh-my-pi/pi-utils/type-guards'
+export { compareVersions } from '@oh-my-pi/pi-utils/version'
+export { getCodexClientVersionPath } from '@oh-my-pi/pi-utils/dirs'
+export { readBoundedJson } from '@oh-my-pi/pi-utils/bounded-json'
 // `cloneJsonTree` lives in the package barrel, whose import drags half of
 // pi-utils; the base shim's `structuredCloneJSON` is the same operation for JSON
 // data (the pin itself falls back to `structuredClone` for non-JSON values).

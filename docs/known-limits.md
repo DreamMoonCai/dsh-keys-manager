@@ -93,10 +93,10 @@ Current design boundaries of the Keys Manager plugin:
   per-account rotation or ranking, exactly as with the seven pi-ai OAuth
   accounts above.
 
-## Transport routes (Cursor, Devin, Google, Factory Droid, GitLab Duo)
+## Transport routes (Devin, Antigravity CLI, Factory Droid, GitLab Duo)
 
-- Each of the seven transport routes (`cursor`, `devin`, `google-gemini-cli`,
-  `google-antigravity`, `factory-droid`, `gitlab-duo`, `gitlab-duo-agent`)
+- Each of the five transport routes (`devin`, `antigravity-cli`,
+  `factory-droid`, `gitlab-duo`, `gitlab-duo-agent`)
   keeps exactly one grant at `llm-omp-transports/<route>`: there is no key
   pool behind it and no per-account rotation to configure.
 - A transport route with no stored credential is absent from DSH's provider
@@ -104,21 +104,21 @@ Current design boundaries of the Keys Manager plugin:
   its Keys Manager provider card, which is always rendered. The first
   reconcile runs asynchronously right after plugin apply, so for a moment at
   startup the routes are still listed until the first credential read lands.
-  When the host credential seam exposes no record listing, all seven routes
+  When the host credential seam exposes no record listing, all five routes
   stay registered instead of hiding (fail-open, logged).
 - A stored grant is `active` when its `access` token is usable and its route
   can serve it: a dated `expires` in the future, or — on `devin` only — no
   `expires` at all, the static-bearer shape its resolver accepts. Devin's CLI
   import writes exactly that record (the imported seat key neither expires nor
   refreshes), while its browser sign-in still derives an expiry from the token;
-  such a row shows no expiry time and no countdown. The Cursor resolver needs a
-  dated grant, so the same record on `cursor` reports `needs-reauth`. An
-  `expires` that is present but unreadable is a corrupt record, not a static
-  bearer, and the route reports `needs-reauth`.
-- An expired grant does not fail the same way on Cursor and Devin: Devin has no
-  refresh token, so it stops until you sign in again; Cursor refreshes on the
-  credential seam and keeps serving, and stops only when the refresh is
-  rejected or no refresh token is stored.
+  such a row shows no expiry time and no countdown. Routes whose resolver
+  needs a dated grant report `needs-reauth` on that shape. An `expires` that
+  is present but unreadable is a corrupt record, not a static bearer, and the
+  route reports `needs-reauth`.
+- An expired grant's fate is per route: Devin has no refresh token, so it
+  stops until you sign in again; routes with a refresh token renew it on the
+  credential seam and keep serving, and stop only when the refresh is rejected
+  or no refresh token is stored.
 - Devin offers two ways to sign in: the browser authorize page plus a pasted
   callback (nothing listens on the loopback port), and **importing the seat key
   the official Devin CLI already stores** (`devin auth login` →
@@ -132,41 +132,16 @@ Current design boundaries of the Keys Manager plugin:
   roster (the seed when none was ever published); a signed-out route and a
   switched account serve the seed — never the previous account's rows — so the
   route never lists nothing and never fails a turn because discovery was slow.
-- The Cursor and Devin clients are unofficial and their live endpoints are
+- The transport clients are unofficial and their live endpoints are
   unverified. Their specifics (vendor identities, ToS risk, no image input, no
   Devin refresh) are in
   [the transports package known limits](../packages/llm-omp/docs/known-limits.md).
-- The two Google routes share one generated `lib/omp/google.mjs` artifact and
-  nothing else: separate grant records, account rows and catalogs. Their grant
-  is `{access, refresh, expires, projectId, email?}` and refreshes on the
-  credential seam, so an expired token is renewed while the refresh token stays
-  valid; a rejected refresh stops that route until you sign in again.
-- The Google sign-in listener is local-only: `node:http` bound on `127.0.0.1`
-  (`8085` `/oauth2callback` for `google-gemini-cli`, `51121`
-  `/oauth-callback` for `google-antigravity`), falling back to another free port
-  when the default is taken and closing on abort or timeout. Nothing outside
-  this machine can reach it. The paste path — the full address the browser
-  landed on, or `code#state` — runs as a second sign-in path beside the
-  listener, so a blocked or unreachable redirect still finishes the login.
-- Sign-in also resolves the Google Cloud project the route bills and sends. When
-  Google requires a `google-gemini-cli` account to name one (a Workspace/GCA or
-  paid tier) and returns none, the sign-in panel asks for the project id; `GOOGLE_CLOUD_PROJECT` or
-  `GOOGLE_CLOUD_PROJECT_ID` in the host environment answers the same question
-  without the prompt. Refusing both fails with `AUTH_FAILED`; there is no
-  project-less fallback.
-- The two Google routes are different accounts, not two doors to one: the
-  `google-gemini-cli` route is the Google Cloud (Gemini Code Assist) route and
-  needs a Cloud project, which a Google One subscription does not provide;
-  `antigravity-cli` runs on the account's Antigravity entitlement and speaks ACP
-  to the official `agy` CLI. The plugin downloads and verifies that CLI from
-  Google's release manifest on first use (SHA-512; `PI_AGY_PATH` overrides a
-  local copy), so nothing needs a manual install — but the route cannot run
-  offline on a machine that has never fetched it.
-- `google-antigravity` reads a version manifest from Google once per process
-  (5 s budget, pinned fallback when the read fails or times out), so a blocked
-  network delays but does not break its first turn. A failed read is not retried
-  for ten minutes, so a flaky network costs one 5 s delay per window rather than
-  one per turn; `PI_AI_ANTIGRAVITY_VERSION` skips the lookup entirely.
+- The Cloud Code Assist OAuth hub routes `google-gemini-cli` and
+  `google-antigravity` were removed with the `@oh-my-pi` 19.4.2 bump (upstream
+  omp 19.3+ dropped those providers). Antigravity remains only as the
+  `antigravity-cli` ACP route; it is not a stand-in for `google-gemini-cli`.
+  Gemini API key / Vertex transports are not reinvented here.
+
 - The Google clients are unofficial and present vendor-internal OAuth
   identities, like the shipped routes. A `401`/`403` on the first live turn with
   a token that looks valid is a stop to report to the maintainers — the client

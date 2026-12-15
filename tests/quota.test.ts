@@ -381,6 +381,7 @@ test('kimi probe reads string counters and classifies window durations', async (
         limits: [
           { window: { duration: 300, time_unit: 'minute' }, detail: { limit: '100', remaining: '70', resetTime: 1_700_000_000 } },
           { window: { duration: 168, timeUnit: 'hour' }, detail: { limit: '1000', remaining: '900' } },
+          { window: { duration: 1, time_unit: 'month' }, detail: { limit: '100', used: '25', resetTime: 1_700_800_000 } },
         ],
       }),
       captured,
@@ -397,6 +398,12 @@ test('kimi probe reads string counters and classifies window durations', async (
   // The aggregate usage row (75% used) outrank the 168h limits row (10% used).
   near(week.usedFraction, 0.75)
   assert.equal(week.resetsAt, Date.parse('2023-11-20T00:00:00.000Z'))
+  // A month-unit duration is the display-only monthly window, not a long week.
+  const month = snapshot.windows.find((window) => window.id === 'month')
+  assert.ok(month !== undefined)
+  near(month.usedFraction, 0.25)
+  assert.equal(month.resetsAt, 1_700_800_000_000)
+  assert.deepEqual(snapshot.windows.map((window) => window.id), ['week', 'session', 'month'])
 })
 
 test('minimax probe derives both windows from the plan buckets and keeps the tightest', async () => {
@@ -475,7 +482,7 @@ test('minimax probe treats a non-zero base_resp as error and falls back to remai
   assert.ok(resetsAt >= before + 7_200_000 && resetsAt <= Date.now() + 7_200_000 + 1_000)
 })
 
-test('opencode-go probe maps rolling and weekly windows and honours rate-limited', async () => {
+test('opencode-go probe maps rolling, weekly and monthly windows and honours rate-limited', async () => {
   const captured: Captured = {}
   const snapshot = await opencodeGoQuotaProbe({
     token: 'oc-key',
@@ -495,14 +502,18 @@ test('opencode-go probe maps rolling and weekly windows and honours rate-limited
   assert.equal(snapshot.status, 'ok')
   const session = snapshot.windows.find((window) => window.id === 'session')
   const week = snapshot.windows.find((window) => window.id === 'week')
-  assert.ok(session !== undefined && week !== undefined)
+  const month = snapshot.windows.find((window) => window.id === 'month')
+  assert.ok(session !== undefined && week !== undefined && month !== undefined)
   near(session.usedFraction, 0.25)
   assert.equal(session.resetsAt, Date.parse('2023-11-14T23:00:00.000Z'))
   assert.equal(week.usedFraction, 1)
   assert.equal(week.resetsAt, Date.parse('2023-11-20T00:00:00.000Z'))
+  // Display-only: the monthly window still maps, anchored on the anniversary.
+  near(month.usedFraction, 0.99)
+  assert.equal(month.resetsAt, Date.parse('2023-12-01T00:00:00.000Z'))
   assert.deepEqual(
     snapshot.windows.map((window) => window.id),
-    ['session', 'week'],
+    ['session', 'week', 'month'],
   )
 })
 
@@ -640,8 +651,8 @@ test('xai probe reads an omitted percent on an open period as zero used', async 
 })
 
 test('xai probe refuses a non-weekly billing period instead of mislabelling it', async () => {
-  // Unified billing reports a monthly included quota; the UI has session/week
-  // windows only, so a month must not be rendered as a week.
+  // Unified billing reports a monthly included quota on a second billing URL
+  // this probe does not read, so a month must not be rendered as a week.
   const snapshot = await xaiQuotaProbe({
     token: 'xai-token',
     fetch: fakeFetch(
@@ -733,7 +744,7 @@ test('xai probe never renders a unified-billing payload as a weekly window', asy
   assert.equal(plain.windows[0]?.usedFraction, 0)
 })
 
-test('cline probe sends the desktop client headers and maps the two usable limits', async () => {
+test('cline probe sends the desktop client headers and maps the three usable limits', async () => {
   const captured: Captured = {}
   const snapshot = await clineQuotaProbe({
     token: 'sk-pass',
@@ -761,16 +772,18 @@ test('cline probe sends the desktop client headers and maps the two usable limit
   assert.equal(captured.headers?.['X-CLIENT-VERSION'], '3.5.54')
   assert.equal(captured.headers?.['User-Agent'], 'Cline/3.5.54')
   assert.equal(snapshot.status, 'ok')
-  // The monthly limit has no window in this UI; both usable limits survive,
-  // and an over-limit weekly percent clamps to 100%.
+  // Every limit survives in payload order (monthly first in this fixture), and
+  // an over-limit weekly percent clamps to 100%.
   assert.deepEqual(
     snapshot.windows.map((window) => window.id),
-    ['session', 'week'],
+    ['month', 'session', 'week'],
   )
-  near(snapshot.windows[0]?.usedFraction, 0.4)
-  assert.equal(snapshot.windows[0]?.resetsAt, Date.parse('2026-10-05T15:00:00Z'))
-  assert.equal(snapshot.windows[1]?.usedFraction, 1)
-  assert.equal(snapshot.windows[1]?.resetsAt, Date.parse('2026-10-10T00:00:00Z'))
+  near(snapshot.windows[0]?.usedFraction, 0.125)
+  assert.equal(snapshot.windows[0]?.resetsAt, Date.parse('2026-11-01T00:00:00Z'))
+  near(snapshot.windows[1]?.usedFraction, 0.4)
+  assert.equal(snapshot.windows[1]?.resetsAt, Date.parse('2026-10-05T15:00:00Z'))
+  assert.equal(snapshot.windows[2]?.usedFraction, 1)
+  assert.equal(snapshot.windows[2]?.resetsAt, Date.parse('2026-10-10T00:00:00Z'))
 })
 
 test('cline probe collapses duplicate window rows onto the tighter one', async () => {
@@ -798,7 +811,7 @@ test('cline probe collapses duplicate window rows onto the tighter one', async (
   near(snapshot.windows[0]?.usedFraction, 0.8)
 })
 
-test('cline probe reads a key refusal and a monthly-only account as error, 404 as absent', async () => {
+test('cline probe reads a key refusal, maps a monthly-only account, 404 as absent', async () => {
   const refused = await clineQuotaProbe({
     token: 'sk-denied',
     fetch: fakeFetch(jsonResponse(200, { success: false, error: 'invalid API key' })),
@@ -822,8 +835,10 @@ test('cline probe reads a key refusal and a monthly-only account as error, 404 a
       }),
     ),
   })
-  assert.equal(monthlyOnly.status, 'error')
-  assert.equal(monthlyOnly.reason, 'unrecognized usage payload')
+  assert.equal(monthlyOnly.status, 'ok')
+  assert.deepEqual(monthlyOnly.windows.map((window) => window.id), ['month'])
+  near(monthlyOnly.windows[0]?.usedFraction, 0.1)
+  assert.equal(monthlyOnly.windows[0]?.resetsAt, Date.parse('2026-11-01T00:00:00Z'))
 })
 
 test('batch A and B route ids resolve, the non-portable ones stay absent', async () => {
@@ -833,10 +848,9 @@ test('batch A and B route ids resolve, the non-portable ones stay absent', async
   // Factory Droid's billing read needs only the grant's own bearer + org id, so
   // the quota path can reach it (`I-000317`).
   assert.equal(quotaProbe('factory-droid'), factoryDroidQuotaProbe)
-  // Cursor stays absent: its usage payloads are monthly billing buckets, and a
-  // monthly-only window is never relabelled as session/week.
-  // `openrouter` has no reference implementation, `ollama-cloud` no endpoint.
-  for (const route of ['cursor', 'openrouter', 'ollama-cloud']) {
+  // `openrouter` has no reference implementation, `ollama-cloud` no endpoint;
+  // the transport routes without a probe answer `absent` the same way.
+  for (const route of ['gitlab-duo', 'openrouter', 'ollama-cloud']) {
     assert.equal(quotaProbe(route), undefined, route)
     const snapshot = await resolveQuota(route, { token: 'tok' })
     assert.equal(snapshot.status, 'absent', route)
@@ -924,6 +938,23 @@ test('a counter fallback fires only when the used field is absent', async () => 
   })
   assert.equal(minimaxCorrupt.status, 'error')
   assert.deepEqual(minimaxCorrupt.windows, [])
+})
+
+test('codex probe maps a month-sized limit window instead of a long week', async () => {
+  const snapshot = await codexQuotaProbe({
+    token: 'tok',
+    fetch: fakeFetch(
+      jsonResponse(200, {
+        rate_limit: {
+          primary_window: { used_percent: 30, limit_window_seconds: 2_592_000, reset_at: 1_700_000_000 },
+        },
+      }),
+    ),
+  })
+  assert.equal(snapshot.status, 'ok')
+  assert.deepEqual(snapshot.windows.map(window => window.id), ['month'])
+  near(snapshot.windows[0]?.usedFraction, 0.3)
+  assert.equal(snapshot.windows[0]?.resetsAt, 1_700_000_000_000)
 })
 
 test('codex probe collapses two same-length windows onto the tighter one', async () => {
@@ -1171,7 +1202,7 @@ test('the probe read type cannot name the host-only status', () => {
 
   // The window-label map stays exhaustive over the single-source id union.
   const labels: Record<QuotaWindowId, string> = QUOTA_WINDOW_LABEL
-  assert.deepEqual(Object.keys(labels).sort(), ['session', 'week'])
+  assert.deepEqual(Object.keys(labels).sort(), ['month', 'session', 'week'])
 })
 
 test('cache eviction drops removed keys and whole released providers', async () => {
@@ -1255,7 +1286,7 @@ test('a released provider leaves neither entries nor in-flight work', async () =
   assert.equal(cache.peek('claude', 'a'), undefined)
 })
 
-test('factory-droid probe maps the five-hour and weekly windows', async () => {
+test('factory-droid probe maps the five-hour, weekly and monthly windows', async () => {
   const now = Date.now()
   const requested: Array<{ url: string; headers: Record<string, string> }> = []
   const body = {
@@ -1278,9 +1309,10 @@ test('factory-droid probe maps the five-hour and weekly windows', async () => {
     }) as unknown as typeof fetch,
   })
   assert.equal(snapshot.status, 'ok')
-  assert.deepEqual(snapshot.windows.map(window => window.id), ['session', 'week'])
+  assert.deepEqual(snapshot.windows.map(window => window.id), ['session', 'week', 'month'])
   assert.equal(snapshot.windows[0]!.usedFraction, 0.4)
   assert.equal(snapshot.windows[1]!.usedFraction, 0.9)
+  assert.equal(snapshot.windows[2]!.usedFraction, 0.1)
   assert.equal(requested[0]!.url, 'https://api.factory.ai/api/billing/limits')
   assert.equal(requested[0]!.headers.Authorization, 'Bearer at-factory')
   assert.equal(requested[0]!.headers['X-Factory-Org-Id'], 'org-9')
@@ -1319,7 +1351,7 @@ test('factory-droid probe degrades instead of guessing', async () => {
     (await resolveQuota('factory-droid', { token: 't', fetch: answer(200, { usesTokenRateLimitsBilling: false }) })).status,
     'absent',
   )
-  // A monthly-only (or lapsed) window is never relabelled as a week.
+  // A live monthly window is enough on its own; a lapsed one is still dropped.
   const monthlyOnly = await resolveQuota('factory-droid', {
     token: 't',
     fetch: answer(200, { usesTokenRateLimitsBilling: true, limits: { standard: {
@@ -1327,6 +1359,15 @@ test('factory-droid probe degrades instead of guessing', async () => {
       weekly: { usedPercent: 20, windowEnd: new Date(now - 60_000).toISOString() },
     } } }),
   })
-  assert.equal(monthlyOnly.status, 'error')
-  assert.deepEqual(monthlyOnly.windows, [])
+  assert.equal(monthlyOnly.status, 'ok')
+  assert.deepEqual(monthlyOnly.windows.map(window => window.id), ['month'])
+  const lapsedMonthly = await resolveQuota('factory-droid', {
+    token: 't',
+    fetch: answer(200, { usesTokenRateLimitsBilling: true, limits: { standard: {
+      monthly: { usedPercent: 20, windowEnd: new Date(now - 60_000).toISOString() },
+    } } }),
+  })
+  assert.equal(lapsedMonthly.status, 'error')
+  assert.equal(lapsedMonthly.reason, 'no active five-hour, weekly or monthly window')
+  assert.deepEqual(lapsedMonthly.windows, [])
 })

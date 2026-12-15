@@ -4,7 +4,7 @@
  * The record is a GitLab OAuth grant — `{ access, refresh, expires, email? }` —
  * and this module owns both halves: the flow writes it, the adapter reads it
  * through {@link createGitLabDuoAgentAccess}. The pinned rule *has* a refresh
- * (`refresh.token.params { redirect_uri }`), so the resolver is Cursor-shaped:
+ * (`refresh.token.params { redirect_uri }`), so the resolver follows the grant seam:
  * a fresh grant answers without touching the write path, an expiring one is
  * renewed once under the store's per-key lock, and a failure is fail-loud
  * (`REAUTH_REQUIRED` / `MISSING_CREDENTIAL`), never a silent retry.
@@ -18,7 +18,7 @@
 import { LlmError } from '@deepseek-ai/dsh-llm'
 
 import { GITLAB_DUO_AGENT_CREDENTIAL_KEY, GITLAB_DUO_CREDENTIAL_KEY } from '../adapter.js'
-import type { CredentialRecordsLike, StoredCredentialRecord } from '../cursor/credentials.js'
+import type { CredentialRecordsLike, StoredCredentialRecord } from '../transport/credentials.js'
 import { GitLabAuthError, gitlabDuoClient, refreshGitLabToken } from './auth.js'
 import type { GitLabDuoAuthEnv, GitLabFetch } from './auth.js'
 

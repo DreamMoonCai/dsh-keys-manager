@@ -14,12 +14,12 @@
  *
  * @module dsh-llm-omp-transports/omp-shim/pi-ai-stream-gitlab-duo
  */
-import type { Effort } from '@oh-my-pi/pi-catalog/effort'
+import type { StandardEffort } from '@oh-my-pi/pi-catalog/effort'
 
-export { OUTPUT_FALLBACK_BUFFER, mapAnthropicToolChoice } from './pi-ai-stream-lean'
+export { OUTPUT_FALLBACK_BUFFER, mapAnthropicToolChoice, standardEffort } from './pi-ai-stream-lean'
 
 // --- BEGIN PINNED REGION (verbatim; do not edit by hand) ---------------------
-export const ANTHROPIC_THINKING: Record<Effort, number> = {
+export const ANTHROPIC_THINKING: Record<StandardEffort, number> = {
 	minimal: 1024,
 	low: 4096,
 	medium: 8192,

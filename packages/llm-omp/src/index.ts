@@ -3,23 +3,28 @@
  * cannot be expressed through DSH's provider *configuration* surfaces.
  *
  * The plugin registers its own routes on the `llm` seam, so nothing here depends
- * on an upstream DSH change. It serves seven routes — `cursor`, `devin`,
- * `google-gemini-cli`, `google-antigravity`, `factory-droid`, `gitlab-duo` and
- * `gitlab-duo-agent` — and per run it:
+ * on an upstream DSH change. It serves five routes — `devin`,
+ * `antigravity-cli`, `factory-droid`, `gitlab-duo` and `gitlab-duo-agent` — and
+ * per run it:
  *
- * - registers the bundled omp adapters (`lib/omp/cursor.mjs`, `devin.mjs` and
- *   the shared `google.mjs`, imported lazily so an install without an artifact
+ * - registers the bundled omp adapters (`lib/omp/devin.mjs`,
+ *   `antigravity-cli.mjs`, …, imported lazily so an install without an artifact
  *   still loads), each with an access resolver that reads and refreshes its own
  *   `llm-omp-transports/<route>` grant through `ctx.credentials`;
  * - declares every route as configurable, so the Models settings page has a
  *   profile entry for each;
- * - registers one authorization flow per route: a browser sign-in plus poll for
- *   Cursor, a paste-the-callback prompt for Devin, and a Node loopback listener
- *   with a paste fallback for the Google pair.
+ * - registers one authorization flow per route: a paste-the-callback prompt for
+ *   Devin, the `agy` CLI login for Antigravity, and the route-specific flows
+ *   for Factory and GitLab.
  *
  * DSH ships no generic flow browser, so a surface that wants a "Sign in"
- * button calls the route's own begin function ({@link beginCursorSignIn} and
- * its siblings). The keys-manager Web page is that surface.
+ * button calls the authorization seam's begin function with the route's key.
+ * The keys-manager Web page is that surface.
+ *
+ * Upstream omp 19.3+ removed the Cloud Code Assist OAuth transports
+ * (`google-gemini-cli` / `google-antigravity`); those routes are not registered
+ * here. Gemini API key / Vertex are ordinary HTTP providers, not omp-only
+ * transports, so they are not reinvented in this package.
  *
  * @module dsh-llm-omp-transports
  */
@@ -42,14 +47,12 @@ import {
   GITLAB_DUO_TRANSPORT_ROUTE,
   ANTIGRAVITY_CLI_ROUTE,
   ANTIGRAVITY_CLI_TRANSPORT_ROUTE,
-  GOOGLE_GEMINI_CLI_ROUTE,
   OmpAntigravityCliAdapter,
   OmpCursorAdapter,
   OmpDevinAdapter,
   OmpFactoryDroidAdapter,
   OmpGitLabDuoAdapter,
   OmpGitLabDuoAgentAdapter,
-  OmpGoogleGeminiCliAdapter,
 } from './adapter.js'
 import type { AttachmentsLike, OmpTransportOf } from './adapter.js'
 import { FactoryDroidAuthError, loginFactoryDroid } from './factory-droid/auth.js'
@@ -63,28 +66,17 @@ import { FACTORY_DROID_MODELS } from './catalog/factory-droid.js'
 import { GITLAB_DUO_MODELS } from './catalog/gitlab-duo.js'
 import { GITLAB_DUO_AGENT_MODELS } from './catalog/gitlab-duo-agent.js'
 import { ANTIGRAVITY_CLI_MODELS } from './catalog/antigravity-cli.js'
-import { GOOGLE_GEMINI_CLI_MODELS } from './catalog/google-gemini-cli.js'
 import { loginCursor } from './cursor/auth.js'
 import type { CursorFetch } from './cursor/auth.js'
 import { CURSOR_CREDENTIAL_KEY, createCursorAccess } from './cursor/credentials.js'
-import type { CredentialRecordsLike } from './cursor/credentials.js'
 import { DevinAuthError, loginDevin } from './devin/auth.js'
 import type { DevinFetch, DevinGrant } from './devin/auth.js'
 import { readDevinCliCredentials } from './devin/cli-credentials.js'
 import { DEVIN_CREDENTIAL_KEY, createDevinAccess } from './devin/credentials.js'
 import { currentDevinRows, devinRows } from './devin/discovery.js'
 import type { DevinCatalogOptions } from './devin/discovery.js'
-import { loginGoogle } from './google/auth.js'
-import type { GoogleFetch, GoogleLoginResult } from './google/auth.js'
-import { GoogleAuthError } from './google/callback-listener.js'
-import {
-  GOOGLE_GEMINI_CLI_CREDENTIAL_KEY,
-  createGoogleAccess,
-  googleCredentialKey,
-} from './google/credentials.js'
 import { ANTIGRAVITY_CLI_CREDENTIAL_KEY, createAntigravityCliAccess } from './antigravity/credentials.js'
-import { GOOGLE_GEMINI_CLI_FACTS } from './google/route.js'
-import type { GoogleRouteFacts } from './google/route.js'
+import type { CredentialRecordsLike } from './transport/credentials.js'
 
 /** Machine code for a transport artifact that cannot be loaded. */
 export const TRANSPORT_UNAVAILABLE = 'TRANSPORT_UNAVAILABLE'
@@ -112,7 +104,6 @@ export interface TransportProviderProfile {
 type TransportRouteId =
   | 'cursor'
   | 'devin'
-  | 'google-gemini-cli'
   | 'antigravity-cli'
   | 'factory-droid'
   | 'gitlab-duo'
@@ -122,7 +113,6 @@ type TransportRouteId =
 export interface TransportProvidersProfile {
   cursor?: TransportProviderProfile
   devin?: TransportProviderProfile
-  'google-gemini-cli'?: TransportProviderProfile
   'antigravity-cli'?: TransportProviderProfile
   'factory-droid'?: TransportProviderProfile
   'gitlab-duo'?: TransportProviderProfile
@@ -138,8 +128,8 @@ export interface ConfigReference<T> {
  * Plugin configuration.
  *
  * @remarks
- * `providers.cursor` is the route's entry in the configurable-provider
- * directory (`CURSOR_PROVIDER.settingsPath`). Consumers that list *configured*
+ * `providers.<route>` is each route's entry in the configurable-provider
+ * directory (its `settingsPath`). Consumers that list *configured*
  * providers decide by that settings path, so the entry must resolve with no
  * user write; the node is `.volatile()` because `settings.describe` only
  * projects declared fields below a volatile ancestor. A volatile node arrives
@@ -165,18 +155,6 @@ export const Config = z.object({
           .default([]),
       }),
       devin: z.object({
-        models: z
-          .array(
-            z.object({
-              id: z.string(),
-              name: z.string(),
-            }),
-          )
-          .default([]),
-      }),
-      // The two Google routes are configured like the shipped ones: an empty
-      // default advertises each route's whole catalog.
-      'google-gemini-cli': z.object({
         models: z
           .array(
             z.object({
@@ -230,7 +208,6 @@ export const Config = z.object({
     .default({
       cursor: { models: [] },
       devin: { models: [] },
-      'google-gemini-cli': { models: [] },
       'antigravity-cli': { models: [] },
     })
     .volatile(),
@@ -253,9 +230,8 @@ export function cursorCatalogModels(): TransportCatalogModel[] {
  * The full Devin catalog, projected for host-side configuration surfaces.
  *
  * @remarks
- * The twin of {@link cursorCatalogModels}: the root keys-manager's model picker
- * needs the unfiltered rows even when `providers.devin.models` narrows what the
- * route advertises.
+ * The root keys-manager's model picker needs the unfiltered rows even when
+ * `providers.devin.models` narrows what the route advertises.
  */
 export function devinCatalogModels(): TransportCatalogModel[] {
   // The roster the route serves now: the account's discovered models once a
@@ -288,31 +264,11 @@ export function ensureDevinCatalog(
 }
 
 /**
- * The full Gemini CLI catalog, projected for host-side configuration surfaces.
- *
- * @remarks
- * The twin of {@link cursorCatalogModels}. Both Google routes share one bundled
- * artifact but keep separate route ids and tables, so the picker hands the row
- * list of the route the user is configuring.
- */
-export function googleGeminiCliCatalogModels(): TransportCatalogModel[] {
-  return GOOGLE_GEMINI_CLI_MODELS.map(row => ({ id: row.id, name: row.name }))
-}
-
-/**
- * The full Antigravity catalog, projected for host-side configuration surfaces.
- *
- * @remarks
- * Same shape and source pin as {@link googleGeminiCliCatalogModels}; the rows
- * differ because the routes advertise different models and wire ids.
- */
-
-/**
  * The full Antigravity ACP catalog, projected for host-side configuration surfaces.
  *
  * @remarks
- * The rows come from the pin's `antigravity-cli` provider, not the direct Cloud Code
- * Assist table: the CLI owns the endpoint, so the picker lists ACP model ids.
+ * The rows come from the pin's `antigravity-cli` provider: the CLI owns the
+ * endpoint, so the picker lists ACP model ids.
  */
 export function antigravityCliCatalogModels(): TransportCatalogModel[] {
   return ANTIGRAVITY_CLI_MODELS.map(row => ({ id: row.id, name: row.name }))
@@ -370,7 +326,7 @@ const CURSOR_PROVIDER = {
   declared: false,
 } as const
 
-/** The route's Models-page entry, beside {@link CURSOR_PROVIDER}. */
+/** The route's Models-page entry. */
 const DEVIN_PROVIDER = {
   provider: DEVIN_ROUTE,
   displayName: 'Devin',
@@ -378,16 +334,6 @@ const DEVIN_PROVIDER = {
   settingsPath: ['providers', 'devin'],
   declared: false,
 } as const
-
-/** The Gemini CLI route's Models-page entry, beside the two shipped routes. */
-const GOOGLE_GEMINI_CLI_PROVIDER = {
-  provider: GOOGLE_GEMINI_CLI_ROUTE,
-  displayName: 'Google Gemini CLI',
-  settingsNs: 'llm-omp-transports',
-  settingsPath: ['providers', 'google-gemini-cli'],
-  declared: false,
-} as const
-
 
 /** The Antigravity ACP route's Models-page entry: the `agy` transport, its own settings path. */
 const ANTIGRAVITY_CLI_PROVIDER = {
@@ -398,7 +344,7 @@ const ANTIGRAVITY_CLI_PROVIDER = {
   declared: false,
 } as const
 
-/** The Factory Droid route's Models-page entry, beside the Google pair. */
+/** The Factory Droid route's Models-page entry. */
 const FACTORY_DROID_PROVIDER = {
   provider: FACTORY_DROID_TRANSPORT_ROUTE.id,
   displayName: FACTORY_DROID_TRANSPORT_ROUTE.displayName,
@@ -427,11 +373,11 @@ const GITLAB_DUO_AGENT_PROVIDER = {
 
 /** The authorization seam surface this plugin registers a flow on. */
 interface AuthorizationLike {
-  registerFlow(flow: CursorAuthorizationFlow): unknown
+  registerFlow(flow: TransportAuthorizationFlow): unknown
   begin(request: {
     key: string
     method?: string
-    interaction: CursorSignInInteraction
+    interaction: TransportSignInInteraction
     signal?: AbortSignal
   }): Promise<{ status: 'authorized' | 'cancelled' }>
 }
@@ -446,33 +392,33 @@ export interface AuthorizationPrompt {
 }
 
 /** What a running flow is given, narrowed to what these flows call. */
-export interface CursorAuthorizationSession {
+export interface TransportAuthorizationSession {
   readonly method: string
   /** Aborted when the caller withdraws the attempt. */
   readonly signal: AbortSignal
   /** Report the page the human must open, or what is happening. */
   notify(notice: { message: string; url?: string; code?: string }): void
-  /** Ask the human for a value; Cursor's flow never needs it, Devin's paste does. */
+  /** Ask the human for a value; Devin's paste flow does, the notify-only flows do not. */
   prompt(prompt: AuthorizationPrompt): Promise<string>
   /** Commit the grant; the seam rejects an attempt that was cancelled meanwhile. */
   commit(record: { kind: 'grant'; payload: unknown }): Promise<void>
 }
 
 /** One registered flow, as the seam declares it. */
-export interface CursorAuthorizationFlow {
+export interface TransportAuthorizationFlow {
   readonly key: string
   readonly label: string
   readonly methods: readonly [{ id: string; label: string }, ...{ id: string; label: string }[]]
-  run(session: CursorAuthorizationSession): Promise<void>
+  run(session: TransportAuthorizationSession): Promise<void>
 }
 
-/** The interaction a {@link beginCursorSignIn} caller supplies (shape of `AuthorizationInteraction`). */
-export interface CursorSignInInteraction {
+/** The interaction an authorization-seam caller supplies (shape of `AuthorizationInteraction`). */
+export interface TransportSignInInteraction {
   notify(notice: { message: string; url?: string; code?: string }): void
   prompt(prompt: AuthorizationPrompt): Promise<string>
 }
 
-/** Test seams for the flow; the plugin uses the real network and timers. */
+/** Test seams for the Cursor flow; the plugin uses the real network and timers. */
 export interface CursorFlowOptions {
   readonly fetch?: CursorFetch
   readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
@@ -486,7 +432,7 @@ export interface CursorFlowOptions {
  * callback and no device code, so the flow only ever *notifies* — it never
  * needs `session.prompt`. `session.signal` stops the poll and the profile read.
  */
-export function cursorAuthorizationFlow(options: CursorFlowOptions = {}): CursorAuthorizationFlow {
+export function cursorAuthorizationFlow(options: CursorFlowOptions = {}): TransportAuthorizationFlow {
   return {
     key: CURSOR_CREDENTIAL_KEY,
     label: 'Cursor',
@@ -525,7 +471,7 @@ export function cursorAuthorizationFlow(options: CursorFlowOptions = {}): Cursor
  */
 export function beginCursorSignIn(
   ctx: Context,
-  interaction: CursorSignInInteraction,
+  interaction: TransportSignInInteraction,
   signal?: AbortSignal,
 ): Promise<{ status: 'authorized' | 'cancelled' }> {
   const { authorization } = ctx as Context & { authorization: AuthorizationLike }
@@ -550,7 +496,7 @@ export interface DevinFlowOptions {
  * The page cannot load (nothing listens there), and only a code plus an
  * optional state travel back through `session.prompt`.
  */
-export function devinAuthorizationFlow(options: DevinFlowOptions = {}): CursorAuthorizationFlow {
+export function devinAuthorizationFlow(options: DevinFlowOptions = {}): TransportAuthorizationFlow {
   return {
     key: DEVIN_CREDENTIAL_KEY,
     label: 'Devin',
@@ -618,114 +564,6 @@ export function devinAuthorizationFlow(options: DevinFlowOptions = {}): CursorAu
   }
 }
 
-/** Test seams for the Google flows; the plugin uses the real network, clock and ports. */
-export interface GoogleFlowOptions {
-  readonly fetch?: GoogleFetch
-  readonly now?: () => number
-  /** Fixed state, so a test can script the listener and the paste. */
-  readonly state?: string
-  /** Preferred loopback port; `0` binds an ephemeral one. */
-  readonly port?: number
-  readonly env?: Readonly<Record<string, string | undefined>>
-  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
-  /** How long to wait for the browser before failing the attempt; defaults to five minutes. */
-  readonly waitMs?: number
-}
-
-/**
- * Build one Google route's sign-in flow.
- *
- * @remarks
- * Both routes share the flow: each is an authorize page, a loopback callback (or
- * a paste when the browser cannot reach it), a form token exchange, userinfo and
- * a project-discovery script. Only the facts differ, so only the {@link facts}
- * argument differs. `projectId` is committed with the grant because the transport
- * sends it on every request and a refresh must not lose it.
- */
-function googleAuthorizationFlow(facts: GoogleRouteFacts, options: GoogleFlowOptions): CursorAuthorizationFlow {
-  const credentialKey = googleCredentialKey(facts.id)
-  const callbackPlaceholder = `http://${facts.callback.hostname}:${facts.callback.port}${facts.callback.path}?code=…&state=…`
-  return {
-    key: credentialKey,
-    label: facts.label,
-    methods: [{ id: 'oauth', label: `Sign in with ${facts.label}` }],
-    async run(session) {
-      let grant: GoogleLoginResult
-      try {
-        grant = await loginGoogle(facts, {
-          ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-          ...(options.now === undefined ? {} : { now: options.now }),
-          ...(options.state === undefined ? {} : { state: options.state }),
-          ...(options.port === undefined ? {} : { port: options.port }),
-          ...(options.env === undefined ? {} : { env: options.env }),
-          ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
-          ...(options.waitMs === undefined ? {} : { waitMs: options.waitMs }),
-          signal: session.signal,
-          onAuthUrl: url =>
-            session.notify({ message: `Open this page to sign in to ${facts.label}.`, url }),
-          onProgress: message => session.notify({ message }),
-          // A Workspace/GCA account must name its Cloud project; only the human
-          // knows it, so the panel asks instead of the host env deciding.
-          onProjectRequired: () =>
-            session.prompt({
-              kind: 'text',
-              message:
-                'This Google account must name the Cloud project it bills. Enter the project id (set GOOGLE_CLOUD_PROJECT / GOOGLE_CLOUD_PROJECT_ID in the host environment to answer this without the prompt).',
-              placeholder: 'my-gcp-project',
-              signal: session.signal,
-            }),
-          // The paste half exists for browsers that cannot reach the loopback;
-          // it is cancelled once the listener already has the code.
-          prompt: signal =>
-            session.prompt({
-              kind: 'manual-code',
-              message:
-                'If the browser cannot reach this machine, paste the address it landed on (or just the code) here.',
-              placeholder: callbackPlaceholder,
-              signal,
-            }),
-        })
-      } catch (cause) {
-        // An abort is the caller withdrawing; the seam turns it into a cancelled attempt.
-        if (session.signal.aborted) throw cause
-        if (cause instanceof GoogleAuthError) {
-          throw LlmError.fromFailure({
-            message: `llm-omp-transports: ${facts.label} sign-in failed — ${cause.message}`,
-            code: 'AUTH_FAILED',
-          }, { cause })
-        }
-        throw cause
-      }
-      await session.commit({
-        kind: 'grant',
-        payload: {
-          access: grant.access,
-          expires: grant.expires,
-          projectId: grant.projectId,
-          // The seam validates the payload as a JSON value, so an absent field
-          // must be absent, not `undefined`.
-          ...(grant.refresh === undefined ? {} : { refresh: grant.refresh }),
-          ...(grant.email === undefined ? {} : { email: grant.email }),
-        },
-      })
-    },
-  }
-}
-
-/**
- * The `llm-omp-transports/google-gemini-cli` sign-in flow.
- *
- * @remarks
- * Signing in here also provisions the Cloud Code Assist project the transport
- * names on every request; a Workspace account may need `GOOGLE_CLOUD_PROJECT` set
- * for that step, which surfaces as an `AUTH_FAILED` message naming the variable.
- */
-export function googleGeminiCliAuthorizationFlow(options: GoogleFlowOptions = {}): CursorAuthorizationFlow {
-  return googleAuthorizationFlow(GOOGLE_GEMINI_CLI_FACTS, options)
-}
-
-/** The `llm-omp-transports/google-antigravity` sign-in flow: same shape, its own client and project. */
-
 /** The sign-in half of the ACP artifact: agy's OAuth dance, exposed as functions. */
 interface AntigravityLoginModule {
   loginAntigravityCli(controller: {
@@ -772,7 +610,7 @@ async function bundledAntigravityLogin(): Promise<AntigravityLoginModule> {
  *
  * @returns the flow the authorization seam registers.
  */
-export function antigravityCliAuthorizationFlow(): CursorAuthorizationFlow {
+export function antigravityCliAuthorizationFlow(): TransportAuthorizationFlow {
   return {
     key: ANTIGRAVITY_CLI_CREDENTIAL_KEY,
     label: 'Antigravity (agy)',
@@ -837,7 +675,7 @@ export interface FactoryDroidFlowOptions {
  * cancellation). The committed payload carries the identity the transport needs
  * for its API host alongside the tokens.
  */
-export function factoryDroidAuthorizationFlow(options: FactoryDroidFlowOptions = {}): CursorAuthorizationFlow {
+export function factoryDroidAuthorizationFlow(options: FactoryDroidFlowOptions = {}): TransportAuthorizationFlow {
   return {
     key: FACTORY_DROID_CREDENTIAL_KEY,
     label: 'Factory Droid',
@@ -907,7 +745,7 @@ export interface GitLabFlowOptions {
  * rule's instructions (register your own OAuth app or use a `GITLAB_TOKEN` PAT)
  * and leaves the paste prompt as the only path — never a silent port change.
  */
-export function gitlabDuoAuthorizationFlow(options: GitLabFlowOptions = {}): CursorAuthorizationFlow {
+export function gitlabDuoAuthorizationFlow(options: GitLabFlowOptions = {}): TransportAuthorizationFlow {
   return {
     key: GITLAB_DUO_CREDENTIAL_KEY,
     label: 'GitLab Duo',
@@ -971,7 +809,7 @@ export function gitlabDuoAuthorizationFlow(options: GitLabFlowOptions = {}): Cur
  * listener, it is the only thing tying the pasted code to this attempt — and the
  * exchange echoes the vscode redirect the client is registered with.
  */
-export function gitlabDuoAgentAuthorizationFlow(options: GitLabFlowOptions = {}): CursorAuthorizationFlow {
+export function gitlabDuoAgentAuthorizationFlow(options: GitLabFlowOptions = {}): TransportAuthorizationFlow {
   return {
     key: GITLAB_DUO_AGENT_CREDENTIAL_KEY,
     label: 'GitLab Duo Agent',
@@ -1037,11 +875,10 @@ export function gitlabDuoAgentAuthorizationFlow(options: GitLabFlowOptions = {})
  * request and its failure reaches that request as a typed `LlmError`.
  */
 function bundledTransport<Model, Options>(
-  artifact: 'cursor' | 'devin' | 'google' | 'antigravity-cli' | 'factory-droid' | 'gitlab-duo' | 'gitlab-duo-agent',
+  artifact: 'cursor' | 'devin' | 'antigravity-cli' | 'factory-droid' | 'gitlab-duo' | 'gitlab-duo-agent',
   exportName:
     | 'streamCursor'
     | 'streamDevin'
-    | 'streamGoogleGeminiCli'
     | 'streamAntigravityCli'
     | 'streamFactoryDroid'
     | 'streamGitLabDuoWorkflow'
@@ -1067,7 +904,7 @@ function bundledTransport<Model, Options>(
 }
 
 /**
- * Build the Cursor adapter this plugin registers.
+ * Build the Devin adapter this plugin registers.
  *
  * @remarks
  * Exported so a host-side surface can reach the route and its catalog without
@@ -1108,31 +945,11 @@ export function createDevinAdapter(credentials: CredentialRecordsLike, models?: 
 }
 
 /**
- * Build the Gemini CLI adapter this plugin registers.
- *
- * @remarks
- * The twin of {@link createCursorAdapter}. The access resolver returns the
- * structured JSON envelope the transport parses (token, project, refresh, expiry),
- * and the bundled artifact still loads on the first request.
- */
-export function createGoogleGeminiCliAdapter(
-  credentials: CredentialRecordsLike,
-  models?: () => readonly string[] | undefined,
-): OmpGoogleGeminiCliAdapter {
-  return new OmpGoogleGeminiCliAdapter({
-    access: createGoogleAccess(credentials, GOOGLE_GEMINI_CLI_FACTS),
-    transport: bundledTransport('google', 'streamGoogleGeminiCli', 'Google Gemini CLI'),
-    ...(models === undefined ? {} : { models }),
-  })
-}
-
-/**
  * Build the Antigravity adapter this plugin registers.
  *
  * @remarks
- * Same artifact as {@link createGoogleGeminiCliAdapter} — the transport dispatches
- * on `model.provider` — over its own catalog, credential record and discovery
- * facts.
+ * The bundled `streamAntigravityCli` artifact over its own catalog and
+ * credential record; the CLI owns refresh and the endpoint.
  */
 export function createAntigravityCliAdapter(
   credentials: CredentialRecordsLike,
@@ -1191,9 +1008,8 @@ export function createGitLabDuoAgentAdapter(
  * Build the Factory Droid adapter this plugin registers.
  *
  * @remarks
- * The twin of {@link createGoogleAntigravityAdapter}: the transport is the
- * bundled artifact, still loaded only on the first request, and the credential
- * is the `llm-omp-transports/factory-droid` record.
+ * The bundled Factory Droid artifact, still loaded only on the first request,
+ * and the credential is the `llm-omp-transports/factory-droid` record.
  */
 export function createFactoryDroidAdapter(
   credentials: CredentialRecordsLike,
@@ -1231,7 +1047,6 @@ export function createFactoryDroidAdapter(
 export const TRANSPORT_PROVIDERS: readonly LlmConfigurableProvider[] = Object.freeze([
   CURSOR_PROVIDER,
   DEVIN_PROVIDER,
-  GOOGLE_GEMINI_CLI_PROVIDER,
   ANTIGRAVITY_CLI_PROVIDER,
   FACTORY_DROID_PROVIDER,
   GITLAB_DUO_PROVIDER,
@@ -1242,7 +1057,6 @@ export const TRANSPORT_PROVIDERS: readonly LlmConfigurableProvider[] = Object.fr
 const TRANSPORT_CREDENTIAL_KEYS = [
   CURSOR_CREDENTIAL_KEY,
   DEVIN_CREDENTIAL_KEY,
-  GOOGLE_GEMINI_CLI_CREDENTIAL_KEY,
   ANTIGRAVITY_CLI_CREDENTIAL_KEY,
   FACTORY_DROID_CREDENTIAL_KEY,
   GITLAB_DUO_CREDENTIAL_KEY,
@@ -1265,10 +1079,9 @@ export function apply(ctx: Context, config: Config = {}): void {
   // from `listModels`/`stream`, which would take the whole route down.
   const models = (route: TransportRouteId) => (): readonly string[] | undefined =>
     providers?.get()[route]?.models?.flatMap(row => (typeof row?.id === 'string' ? [row.id] : []))
-  // Stable order: the two original routes first, then the Google pair, then the
-  // Factory route and both GitLab routes — the proxy before its agent (the order
-  // the flow table and the registration suites pin). Every artifact stays lazy, so
-  // a missing one cannot fail `apply`.
+  // Stable order: devin, then Antigravity ACP, Factory, then both GitLab routes
+  // — the proxy before its agent (the order the flow table and the registration
+  // suites pin). Every artifact stays lazy, so a missing one cannot fail `apply`.
   //
   // Registration stays all-or-nothing (both seams reject an empty FIRST
   // registration), then `reconcile` shrinks both sets to the routes holding a
@@ -1284,12 +1097,6 @@ export function apply(ctx: Context, config: Config = {}): void {
     ),
   )
   adapterHandles.push(ctx.llm.registerAdapter([DEVIN_ROUTE], createDevinAdapter(host.credentials, models('devin'))))
-  adapterHandles.push(
-    ctx.llm.registerAdapter(
-      [GOOGLE_GEMINI_CLI_ROUTE],
-      createGoogleGeminiCliAdapter(host.credentials, models('google-gemini-cli')),
-    ),
-  )
   adapterHandles.push(
     ctx.llm.registerAdapter(
       [ANTIGRAVITY_CLI_ROUTE],
@@ -1351,12 +1158,11 @@ export function apply(ctx: Context, config: Config = {}): void {
       ctx.logger?.warn?.('llm-omp-transports: the host exposes no credentials/record-updated subscription; the route set will not follow sign-in changes')
     }
   } else {
-    ctx.logger?.warn?.('llm-omp-transports: the credential seam exposes no listRecords; all seven routes stay registered')
+    ctx.logger?.warn?.('llm-omp-transports: the credential seam exposes no listRecords; all five routes stay registered')
   }
 
   host.authorization.registerFlow(cursorAuthorizationFlow())
   host.authorization.registerFlow(devinAuthorizationFlow())
-  host.authorization.registerFlow(googleGeminiCliAuthorizationFlow())
   host.authorization.registerFlow(antigravityCliAuthorizationFlow())
   host.authorization.registerFlow(factoryDroidAuthorizationFlow())
   host.authorization.registerFlow(gitlabDuoAuthorizationFlow())
@@ -1376,7 +1182,6 @@ export {
   GITLAB_DUO_ROUTE,
   GITLAB_DUO_TRANSPORT_ROUTE,
   ANTIGRAVITY_CLI_ROUTE,
-  GOOGLE_GEMINI_CLI_ROUTE,
 } from './adapter.js'
 export { DEVIN_MODELS } from './catalog/devin.js'
 export { currentDevinRows } from './devin/discovery.js'
@@ -1396,4 +1201,3 @@ export type { FactoryDroidGrantPayload } from './factory-droid/credentials.js'
 export { CURSOR_CREDENTIAL_KEY } from './cursor/credentials.js'
 export { DEVIN_CREDENTIAL_KEY } from './devin/credentials.js'
 export { ANTIGRAVITY_CLI_CREDENTIAL_KEY } from './antigravity/credentials.js'
-export { GOOGLE_GEMINI_CLI_CREDENTIAL_KEY } from './google/credentials.js'

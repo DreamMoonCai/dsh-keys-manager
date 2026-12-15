@@ -14,6 +14,7 @@ export const HOOKS: HookTables = {
   value: {},
   login: {},
   refresh: {},
+  signOut: {},
   afterExchange: {
     "zai-mint-key": () =>
       import('@oh-my-pi/pi-ai/oauth/zai').then(module => module.zaiMintKeyHook),

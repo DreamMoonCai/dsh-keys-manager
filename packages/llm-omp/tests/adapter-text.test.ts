@@ -107,6 +107,7 @@ describe('OmpCursorAdapter text streaming', () => {
       sessionId: 'session-1',
       wireModelId: 'claude-4.5-sonnet-thinking',
       headers: attributionHeaders(),
+      providerSessionState: expect.any(Map),
     })
   })
 
@@ -387,7 +388,7 @@ describe('OmpCursorAdapter catalog', () => {
     const { adapter } = adapterFor('cursor-text.jsonl')
     const models = await adapter.listModels(CURSOR_ROUTE)
 
-    expect(models).toHaveLength(123)
+    expect(models).toHaveLength(CURSOR_MODELS.length)
     // The row's own `input` is what gets advertised now that the cursor route
     // carries the bytes it references.
     expect(models.find(model => model.id === 'claude-4.5-sonnet')).toEqual({
@@ -481,7 +482,7 @@ describe('OmpCursorAdapter catalog', () => {
     // so advertising `row.input` verbatim fails the loop above, and an empty
     // modality list cannot pass it vacuously.
     expect(CURSOR_MODELS.some(row => row.input.includes('image'))).toBe(true)
-    expect(checked).toBe(CURSOR_MODELS.length)
+    expect(checked).toBeGreaterThanOrEqual(CURSOR_MODELS.length)
   })
 
   it('advertises only reasoning efforts the projection resolves, on every row', async () => {

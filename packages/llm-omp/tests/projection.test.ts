@@ -21,11 +21,10 @@ import { describe, expect, it } from 'vitest'
 
 import { CURSOR_MODELS } from '../src/catalog/cursor.js'
 import { DEVIN_MODELS } from '../src/catalog/devin.js'
-import { GOOGLE_GEMINI_CLI_MODELS } from '../src/catalog/google-gemini-cli.js'
 import type { OmpAssistantMessage, OmpAssistantMessageEvent, OmpToolCallBlock, OmpUsage } from '../src/omp.js'
 import {
   CONTENT_UNSUPPORTED,
-  GOOGLE_GEMINI_CLI_PROFILE,
+  CURSOR_PROFILE,
   MALFORMED_TOOL_CALL,
   STREAM_CLOSED,
   TOOL_ALIAS_COLLISION,
@@ -35,7 +34,6 @@ import {
   UNSUPPORTED_REASONING_EFFORT,
   projectDevinRequest,
   projectEvents,
-  projectGoogleRequest,
   projectRequest,
 } from '../src/projection.js'
 
@@ -43,21 +41,16 @@ const SONNET = CURSOR_MODELS.find(row => row.id === 'claude-4.5-sonnet')
 if (SONNET === undefined) throw new Error('the generated catalog lost claude-4.5-sonnet')
 const PLAIN = CURSOR_MODELS.find(row => row.thinking === undefined)
 if (PLAIN === undefined) throw new Error('the generated catalog lost a non-reasoning row')
-/** An advertised-effort row with no routing entries; omp resolves it to its own id. */
-const UNROUTED = CURSOR_MODELS.find(row => row.id === 'gpt-5.2')
-if (UNROUTED === undefined) throw new Error('the generated catalog lost gpt-5.2')
-if (UNROUTED.thinking?.effortRouting !== undefined) {
-  throw new Error('gpt-5.2 gained effort routing; pick another unrouted row for the fallback case')
-}
+/** An advertised `high` effort with no routing entry; omp resolves it to its own id. */
+const UNROUTED = CURSOR_MODELS.find(
+  row => row.thinking?.efforts.includes('high') === true && row.thinking.effortRouting?.high === undefined,
+)
+if (UNROUTED === undefined) throw new Error('the generated catalog has no unrouted high effort row')
 /** A routed K3 row: the family whose thinking the transport replays. */
 const K3 = CURSOR_MODELS.find(row => row.id === 'kimi-k3-high')
 if (K3 === undefined) throw new Error('the generated catalog lost kimi-k3-high')
 const DEVIN = DEVIN_MODELS[0]
 if (DEVIN === undefined) throw new Error('the generated catalog lost its Devin rows')
-/** A plain Google row: no thinking config, so no effort is required. */
-const GOOGLE = GOOGLE_GEMINI_CLI_MODELS.find(row => row.id === 'gemini-2.0-flash')
-if (GOOGLE === undefined) throw new Error('the generated catalog lost gemini-2.0-flash')
-
 const IMAGE = {
   type: 'image' as const,
   attachment: { attachmentId: 'img-1', mediaType: 'image/png', width: 1, height: 1, bytes: 1 },
@@ -80,6 +73,7 @@ async function collect(events: readonly OmpAssistantMessageEvent[], signal?: Abo
     (async function* () {
       yield* events
     })(),
+    CURSOR_PROFILE,
     signal,
   )) {
     chunks.push(chunk)
@@ -192,12 +186,12 @@ describe('projectRequest', () => {
   it('sends the row\'s own wire id for an advertised effort with no routing entry', () => {
     // omp's own resolution falls back to `requestModelId ?? id` for an effort
     // without a route, so the projection omits `wireModelId` and the transport
-    // sends gpt-5.2 itself. This is the fallback the 19 unrouted catalog rows
+    // sends the row's own id. This is the fallback the unrouted catalog rows
     // depend on: without it, every effort they advertise throws.
     const projected = projectRequest(UNROUTED, request([], { reasoningEffort: 'high' as never }), 'token')
 
     expect(projected.options.wireModelId).toBeUndefined()
-    expect(projected.model.id).toBe('gpt-5.2')
+    expect(projected.model.id).toBe(UNROUTED.id)
   })
 
   it('refuses an effort the model does not advertise', () => {
@@ -373,13 +367,6 @@ describe('projectRequest', () => {
     ])
     const devin = projectDevinRequest(DEVIN, { provider: 'devin', model: DEVIN.id, messages, tools }, 't')
     expect(wireNames(devin.context)).toEqual(['read', 'lookup_doc'])
-    const google = projectGoogleRequest(
-      GOOGLE,
-      GOOGLE_GEMINI_CLI_PROFILE,
-      { provider: 'google-gemini-cli', model: GOOGLE.id, messages, tools },
-      't',
-    )
-    expect(wireNames(google.context)).toEqual(['read', 'lookup_doc'])
   })
 
   it('replays assistant tool calls and their results as paired history steps', () => {

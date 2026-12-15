@@ -11,21 +11,9 @@
  * The output is deterministic — rows sorted by id, generated values only, fixed
  * formatting — so regenerating an unchanged pin produces byte-identical files.
  * Every field is kept only because something reads it: the DSH model metadata,
- * or the omp transport itself (`thinking`, `cursorMaxMode*`, `requestModelId`,
- * `requiresCursorToolSchemaProjection`, `compat`, `cost`). `cost` is not shown
- * by DSH, but the transport prices the turn from it and fails without it.
- *
- * Reasoning efforts are copied verbatim, including rows that advertise efforts
- * with no `effortRouting` (19 of the pinned catalog's 123 cursor rows). omp
- * resolves an unrouted effort to the row's own wire id (`requestModelId ?? id`)
- * in `@oh-my-pi/pi-catalog/src/model-thinking.ts`, and every downstream wire
- * decision (`cursorMaxMode`, discovery route, `cursorModelParameters`) derives
- * from that one id, so on those rows every advertised effort sends exactly the
- * same request: effort selection is a wire-level no-op, exactly as in omp. The
- * list is still carried unfiltered because the catalog advertises it and the
- * projection mirrors the fallback; `tests/adapter-text.test.ts` asserts every
- * advertised effort resolves, so an omp bump that starts refusing one fails
- * there instead of surfacing as a runtime `UNSUPPORTED_REASONING_EFFORT`.
+ * or the omp transport itself (`thinking`, `requestModelId`, `compat`, `cost`).
+ * `cost` is not shown by DSH, but the transport prices the turn from it and
+ * fails without it.
  *
  * @module dsh-llm-omp-transports/generate-catalog
  */
@@ -369,10 +357,6 @@ const PROVIDERS = [
  * Source: \`@oh-my-pi/pi-catalog@${version}\` \`src/models.json\` key \`cursor\`
  * (${rowCount} rows, ${sourceHash}). Regenerate with \`pnpm -C packages/llm-omp run generate:catalog\`.
  *
- * The drift gate in \`tests/build.test.ts\` pins the same package version and
- * source hash, so an omp bump fails there before this table can describe the
- * wrong models.
- *
  * Rows that advertise efforts without routing them are carried unchanged, and
  * on each of them every advertised effort resolves to the same wire id (the
  * row's own, \`requestModelId ?? id\`): selecting one is a wire-level no-op,
@@ -405,33 +389,6 @@ const PROVIDERS = [
  * transport dereferences, and no field the wire never reads.
  *
  * @module dsh-llm-omp-transports/catalog/devin
- */`,
-  },
-  {
-    key: 'google-gemini-cli',
-    out: join(packageRoot, 'src', 'catalog', 'google-gemini-cli.ts'),
-    constName: 'GOOGLE_GEMINI_CLI_MODELS',
-    sourceConst: 'GOOGLE_GEMINI_CLI_CATALOG_SOURCE',
-    rowType: 'GoogleModelRow',
-    sourceFile: 'src/models.json',
-    select: (_data, key, catalog) => getCatalogProvider(catalog, key),
-    summary: 'Every Gemini CLI model the pinned catalog serves, sorted by id.',
-    reduce: reduceGoogle,
-    doc: ({ version, rowCount, sourceHash }) => `/**
- * Generated Gemini CLI model table — do not edit by hand.
- *
- * Source: \`@oh-my-pi/pi-catalog@${version}\` \`src/models.json\` key \`google-gemini-cli\`
- * (${rowCount} rows, ${sourceHash}). Regenerate with \`pnpm -C packages/llm-omp run generate:catalog\`.
- *
- * The drift gate in \`tests/build-google.test.ts\` pins the same package version
- * and source hash, so an omp bump fails there before this table can describe
- * the wrong models.
- *
- * Both Google routes share the generated row shape because they share one
- * bundled transport; \`identity.class\` decides the wire family and \`compat\`
- * carries the per-model wire flags whole.
- *
- * @module dsh-llm-omp-transports/catalog/google-gemini-cli
  */`,
   },
   {
@@ -537,7 +494,7 @@ const PROVIDERS = [
  * Source: \`@oh-my-pi/pi-catalog@${version}\` \`src/models.json\` key \`antigravity-cli\`
  * (${rowCount} rows, ${sourceHash}). Regenerate with \`pnpm -C packages/llm-omp run generate:catalog\`.
  *
- * The drift gate in \`tests/build-google.test.ts\` pins the same package version
+ * The drift gate in \`tests/build-antigravity.test.ts\` pins the same package version
  * and source hash, so an omp bump fails there before this table can describe
  * the wrong models.
  *

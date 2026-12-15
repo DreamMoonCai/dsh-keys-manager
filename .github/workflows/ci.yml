@@ -28,7 +28,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "24.19.0"
+          node-version: "24.22.3"
           cache: pnpm
 
       - name: Install dependencies
@@ -58,7 +58,7 @@ jobs:
         run: pnpm exec vitest run --exclude tests/install.test.ts
 
       # Workspace package dsh-llm-omp-transports. Its build bundles the pinned
-      # omp Cursor transport, so it runs before the tests that check the artifact
+      # omp transports, so it runs before the tests that check the artifact
       # loads on Node and that the committed drift manifest still matches.
       - name: Typecheck llm-omp
         run: pnpm --filter dsh-llm-omp-transports typecheck
@@ -72,19 +72,18 @@ jobs:
       - name: Assert the llm-omp drift manifest is current
         run: git diff --exit-code -- packages/llm-omp/scripts/omp-manifest.json
 
-      # The pinned catalog's row contents are the route's whole model surface:
-      # a pin bump that regenerates the manifest but not this table would ship
-      # stale rows under a fresh provenance hash. Both routes are generated
-      # from the one pin, so both tables are diffed.
+      # The pinned catalog's row contents are each route's model surface:
+      # a pin bump that regenerates the manifest but not these tables would ship
+      # stale rows under a fresh provenance hash. The devin table is diffed by
+      # name; the directory status below catches every other generated catalog.
       - name: Assert the generated transport catalogs are current
         run: |
           set -euo pipefail
           pnpm --filter dsh-llm-omp-transports run generate:catalog
-          git diff --exit-code -- packages/llm-omp/src/catalog/cursor.ts
           git diff --exit-code -- packages/llm-omp/src/catalog/devin.ts
-          # The two diffs above only see the files they name: a catalog the
-          # generator newly writes (a third route) would stay untracked and
-          # escape them until a fresh clone. The directory must be clean.
+          # The named diff only sees the file it names: a catalog the
+          # generator newly writes would stay untracked and
+          # escape it until a fresh clone. The directory must be clean.
           # Capture the status first: a failing `git status` inside `$( )` would
           # yield an empty string and pass `test -z`, so test the file size
           # instead — git errors then abort under `set -e`. Print the offending

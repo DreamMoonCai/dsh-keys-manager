@@ -28,19 +28,19 @@ Keys Manager 插件当前的设计边界：
 - 这些登录只能从 Keys Manager 页面发起。DSH CLI 与 Models 页面都不会触发它们，也不会写入 `llm-pi-ai/<provider>` 授权记录。
 - 签发得到的凭据就是该提供商池中的又一行：没有按账户的轮换或排名，与上述七家 pi-ai OAuth 账户一致。
 
-## 传输路由（Cursor、Devin、Google、Factory Droid、GitLab Duo）
+## 传输路由（Devin、Antigravity CLI、Factory Droid、GitLab Duo）
 
-- 七条传输路由（`cursor`、`devin`、`google-gemini-cli`、`google-antigravity`、`factory-droid`、`gitlab-duo`、`gitlab-duo-agent`）每一条都在 `llm-omp-transports/<route>` 只保留一条授权：其后没有 key 池，也没有可按账户配置的轮换。
-- 只要授权的 `access` 令牌可用且该路由能使用它，状态就是 `active`：要么 `expires` 在未来，要么仅在 `devin` 上完全没有 `expires`（其解析器接受的静态 bearer 形态）。Devin 的 CLI 导入写入的正是这种记录（导入的席位密钥既不失效也不刷新），而浏览器登录仍从令牌推导有效期；这类行不显示有效期与倒计时。Cursor 解析器需要带有效期的授权，因此同样的记录出现在 `cursor` 上会显示 `needs-reauth`。若 `expires` 存在但无法读取，那是损坏的记录而非静态 bearer，路由会上报 `needs-reauth`。
-- 授权过期在 Cursor 与 Devin 上的后果不同：Devin 没有刷新令牌，过期后停止服务，直到重新登录；Cursor 在凭据 seam 上自动刷新并继续服务，只有刷新被拒或没有存刷新令牌时才停止。
+- 五条传输路由（`devin`、`antigravity-cli`、`factory-droid`、`gitlab-duo`、`gitlab-duo-agent`）每一条都在 `llm-omp-transports/<route>` 只保留一条授权：其后没有 key 池，也没有可按账户配置的轮换。
+- 只要授权的 `access` 令牌可用且该路由能使用它，状态就是 `active`：要么 `expires` 在未来，要么仅在 `devin` 上完全没有 `expires`（其解析器接受的静态 bearer 形态）。Devin 的 CLI 导入写入的正是这种记录（导入的席位密钥既不失效也不刷新），而浏览器登录仍从令牌推导有效期；这类行不显示有效期与倒计时。需要带有效期授权的路由在同样的记录上会显示 `needs-reauth`。若 `expires` 存在但无法读取，那是损坏的记录而非静态 bearer，路由会上报 `needs-reauth`。
+- 授权过期的后果按路由而定：Devin 没有刷新令牌，过期后停止服务，直到重新登录；存有刷新令牌的路由会在凭据 seam 上自动刷新并继续服务，只有刷新被拒或没有存刷新令牌时才停止。
 - Devin 提供两种登录方式：浏览器授权页 + 粘贴回调（本机没有监听端口），以及**直接导入官方 Devin CLI 已保存的席位密钥**（`devin auth login` → `$XDG_DATA_HOME/devin/credentials.toml`，其次 `~/.local/share`，再次 macOS 的 Library 路径），后者完全离线、无需浏览器。Windsurf 企业席位的独立登录流程未移植。
 - Devin 的模型目录是**按账号授权**的：插件内置表只有一行种子（`swe-1-6`），登录后由 `GetCliModelConfigs` 发现该账号的真实模型列表（结果服务五分钟，失败也只在窗口过后才重试）。发现失败时沿用该账号上一次成功的目录（从未成功过则为种子）；未登录与切换账号一律回落到种子——绝不沿用上一个账号的行——因此路由不会列出空列表，也不会因为发现变慢而让对话失败。
-- Cursor 与 Devin 两个客户端都是非官方实现，真实端点均未验证。它们的具体风险（厂商身份、ToS 风险、不转发图片、Devin 无刷新）见[传输包的已知限制](../packages/llm-omp/docs/known-limits.md)。
-- 两条 Google 路由共用一份生成的 `lib/omp/google.mjs` 产物，除此之外彼此独立：授权记录、账户行与模型目录都各自独立。其授权内容为 `{access, refresh, expires, projectId, email?}`，在凭据 seam 上刷新：刷新令牌仍有效时，过期的 access 令牌会自动续期；刷新被拒则该路由停止服务，直到重新登录。
-- Google 登录的监听器只在本机：`node:http` 绑定在 `127.0.0.1` 上（`google-gemini-cli` 用 `8085` 的 `/oauth2callback`，`google-antigravity` 用 `51121` 的 `/oauth-callback`），默认端口被占用时回落到其它空闲端口，中止或超时会关闭监听器。本机之外无法访问该端口。粘贴路径——浏览器最终落到的完整地址，或 `code#state`——与监听器并行作为第二条登录路径，因此重定向被阻断或不可达时仍能完成登录。
-- 登录过程还会解析该路由计费与请求所用的 Google Cloud 项目。若 Google 要求你提供 `GOOGLE_CLOUD_PROJECT`，登录会以 `AUTH_FAILED` 失败，没有无项目的回退路径。
-- `google-antigravity` 每个进程会读取一次 Google 的版本清单（5 秒预算，读取失败或超时则回落到固定版本），因此网络被阻断只会推迟、不会破坏它的首次请求。
-- 两条 Google 路由的客户端与已发布路由一样是非官方实现，会呈现厂商内部的 OAuth 身份。若令牌看起来有效但首次真实请求返回 `401`/`403`，那是需要报告给维护者的停机条件——客户端绝不会换用另一个身份重试。本仓库中所有传输相关结论都只经 fixture 验证；首次真实请求是手动冒烟检查。
+- 各传输客户端都是非官方实现，真实端点均未验证。具体风险（厂商身份、ToS 风险、不转发图片、Devin 无刷新）见[传输包的已知限制](../packages/llm-omp/docs/known-limits.md)。
+- 随 `@oh-my-pi` 19.4.2 升级，已移除 Cloud Code Assist OAuth hub 路由
+  `google-gemini-cli` 与 `google-antigravity`（上游 omp 19.3+ 已删除这些提供商）。
+  Antigravity 仅保留为 `antigravity-cli` ACP 路由，不能当作 `google-gemini-cli`
+  的替代。本仓库不会重造 Gemini API key / Vertex 传输。
+
 - `factory-droid` 已发布。其登录方式是设备码轮询——给出验证 URL 与用户码，不使用本地监听器——客户端与上述路由一样是非官方实现。该产物通过已接受的入口级替换构建，体积节省记录在传输包中；其构建替换、目录与归属说明见[传输包的已知限制](../packages/llm-omp/docs/known-limits.md)。
 - `gitlab-duo` 复用 GitLab 自带的 OAuth 客户端，其回环回调固定为 `localhost:8080/callback`，没有端口回退：8080 被占用时，粘贴提示是唯一可用的路径。账户必须已启用 Duo——直连引导阶段的 `403` 会以认证失败结束本轮，而不会给出空回答——直连令牌在产物内部缓存 25 分钟。其余内容见[传输包的已知限制](../packages/llm-omp/docs/known-limits.md)。
 - `gitlab-duo-agent` 的登录仅支持粘贴：浏览器把授权码交给 VS Code，因此需要粘贴完整的 `vscode://gitlab.gitlab-workflow/authentication?code=…&state=…` URL——没有监听器，且 state 为必填。每个请求都会新建一个 workflow 而不是续用已有 socket，工具执行保留在 DSH 一侧（同时只有一个 `runMCPTool` 在运行），目录只提供一行静态条目。其余内容见[传输包的已知限制](../packages/llm-omp/docs/known-limits.md)。

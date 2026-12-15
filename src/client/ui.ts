@@ -1205,7 +1205,7 @@ function quotaInline(
     return null
   }
   const tightest = windows.reduce((best, window) => (window.usedFraction > best.usedFraction ? window : best))
-  // Week before session: the plan's long window leads the readout. A window
+  // Month before week before session: the plan's long window leads the readout. A window
   // whose reset time already passed shows why its numbers look stale instead
   // of a "0 秒" countdown while the next read is still pending.
   const remainingMs = tightest.resetsAt - now

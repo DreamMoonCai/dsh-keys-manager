@@ -317,8 +317,8 @@ describe('compact catalog codec', () => {
     })
     expect(rowsOf('openrouter')['alibaba/happyhorse-1.0']?.input).toEqual(['text', 'image'])
     // And the committed index agrees with those same decoded rows.
-    expect(EXTRA_IMAGE_MODELS.aiand).toContain('moonshotai/kimi-k2.6')
-    expect(rowsOf('aiand')['moonshotai/kimi-k2.6']?.input).toContain('image')
+    expect(EXTRA_IMAGE_MODELS.aiand).toContain('moonshotai/kimi-k3')
+    expect(rowsOf('aiand')['moonshotai/kimi-k3']?.input).toContain('image')
   })
 })
 

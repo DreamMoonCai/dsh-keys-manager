@@ -1,8 +1,8 @@
-﻿{
+{
   "name": "dsh-llm-omp-transports",
-  "version": "0.4.4-fork.6",
+  "version": "0.5.1-fork.1",
   "type": "module",
-  "description": "DSH transport plugin: serves providers whose wire protocols only oh-my-pi's own transport code can speak (Cursor and Devin), by registering its own routes on the dsh-llm seam.",
+  "description": "DSH transport plugin: serves providers whose wire protocols only oh-my-pi's own transport code can speak (Cursor, Devin, Antigravity CLI, Factory Droid, and GitLab Duo), by registering its own routes on the dsh-llm seam.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -43,32 +43,34 @@
   },
   "scripts": {
     "generate:catalog": "node scripts/generate-catalog.mjs",
-    "generate:client-facts": "node scripts/generate-google-client-facts.mjs",
-    "typecheck": "node scripts/generate-google-client-facts.mjs && tsc --noEmit -p tsconfig.json",
-    "build": "node scripts/generate-google-client-facts.mjs && node scripts/build-omp.mjs && tsc -p tsconfig.build.json",
-    "test": "node scripts/generate-google-client-facts.mjs && vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node scripts/build-omp.mjs && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "prepare": "pnpm run build",
     "prepack": "pnpm run build"
   },
   "engines": {
-    "node": "^22.19 || >=24"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-authorization": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-credentials": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-error": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-settings": "^0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "~3.19.0"
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-authorization": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-settings": "^0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "~3.20.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-error": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "~3.19.0",
-    "@oh-my-pi/pi-ai": "18.20.3",
-    "@oh-my-pi/pi-catalog": "18.20.3",
-    "@oh-my-pi/pi-utils": "18.20.3",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "~3.20.0",
+    "@oh-my-pi/pi-ai": "19.6.0",
+    "@oh-my-pi/pi-catalog": "19.6.0",
+    "@oh-my-pi/pi-utils": "19.6.0",
     "esbuild": "^0.28.2"
   }
 }

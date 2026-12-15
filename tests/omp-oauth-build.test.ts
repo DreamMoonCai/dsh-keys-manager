@@ -183,6 +183,7 @@ describe('omp sign-in drift gate', () => {
       '@oh-my-pi/pi-ai/src/registry/oauth/zai.ts',
       '@oh-my-pi/pi-ai/src/registry/oauth/callback-server.ts',
       '@oh-my-pi/pi-ai/src/registry/engine/oauth-code.ts',
+      '@oh-my-pi/pi-utils/src/fetch-retry.ts',
       '@oh-my-pi/pi-catalog/src/compat/rules.json',
       '@oh-my-pi/pi-catalog/src/compat/rules/auth/zai-coding-plan.kdl',
     ]) {

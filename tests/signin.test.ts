@@ -189,7 +189,7 @@ describe('capability table', () => {
     expect(signInCapable('zai')).toBe(true)
     // `constructor` / `toString` / `__proto__` would answer through a plain
     // object index; the capability check must not inherit them.
-    for (const provider of ['anthropic', 'zai-coding-cn', 'devin', 'cursor', '', 'constructor', 'toString', '__proto__']) {
+    for (const provider of ['anthropic', 'zai-coding-cn', 'devin', 'gitlab-duo', '', 'constructor', 'toString', '__proto__']) {
       expect(signInCapable(provider), provider).toBe(false)
       expect(signInProvider(provider), provider).toBeUndefined()
     }

@@ -76,8 +76,8 @@ async function collect(events: readonly OmpAssistantMessageEvent[], signal?: Abo
     (async function* () {
       yield* events
     })(),
-    signal,
     FACTORY_DROID_PROFILE,
+    signal,
   )) {
     chunks.push(chunk)
   }

@@ -1227,7 +1227,7 @@ describe('quota read install guards', () => {
 
 describe('transport account store', () => {
   function makeTransportAttempt(): AccountAttemptView {
-    return { id: 'la_2_cd', provider: 'cursor', status: 'pending', notices: [], createdAt: 3, updatedAt: 4 }
+    return { id: 'la_2_cd', provider: 'gitlab-duo', status: 'pending', notices: [], createdAt: 3, updatedAt: 4 }
   }
 
   test('transport wrappers post the route and adopt the returned state', async () => {
@@ -1239,9 +1239,9 @@ describe('transport account store', () => {
       if (endpoint === 'keysManager/beginTransportLogin') return { ok: true, value: makeTransportAttempt() }
       const state = makeState()
       state.transportAccounts = [{
-        id: 'cursor',
-        scope: 'llm-omp-transports/cursor',
-        displayName: 'Cursor',
+        id: 'gitlab-duo',
+        scope: 'llm-omp-transports/gitlab-duo',
+        displayName: 'GitLab Duo',
         status: 'active',
         active: true,
       }]
@@ -1250,19 +1250,19 @@ describe('transport account store', () => {
     const store = createStore(harness.ctx)
     await store.load()
 
-    const begun = await store.beginTransportLogin('cursor')
+    const begun = await store.beginTransportLogin('gitlab-duo')
     expect(begun.ok).toBe(true)
     if (begun.ok) expect(begun.value?.id).toBe('la_2_cd')
-    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/beginTransportLogin', payload: { args: { provider: 'cursor' } } })
+    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/beginTransportLogin', payload: { args: { provider: 'gitlab-duo' } } })
 
-    const activated = await store.activateTransportAccount('cursor')
+    const activated = await store.activateTransportAccount('gitlab-duo')
     expect(activated.ok).toBe(true)
-    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/activateTransportAccount', payload: { args: { provider: 'cursor' } } })
+    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/activateTransportAccount', payload: { args: { provider: 'gitlab-duo' } } })
     expect(store.getSnapshot().state?.transportAccounts?.[0]?.status).toBe('active')
 
-    const removed = await store.removeTransportAccount('cursor')
+    const removed = await store.removeTransportAccount('gitlab-duo')
     expect(removed.ok).toBe(true)
-    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/removeTransportAccount', payload: { args: { provider: 'cursor' } } })
+    expect(sent.at(-1)).toEqual({ endpoint: 'keysManager/removeTransportAccount', payload: { args: { provider: 'gitlab-duo' } } })
     expect(store.getSnapshot().busy).toBeNull()
   })
 })
@@ -1280,8 +1280,13 @@ describe('transport account store', () => {
 type FlatNode = { type: unknown; props: Record<string, unknown> | null; text: string; path: string }
 
 const reactInternals = (React as unknown as {
-  __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: { ReactCurrentDispatcher: { current: unknown } }
-}).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED
+  __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown }
+}).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
+
+const ReactCurrentDispatcher = {
+  get current(): unknown { return reactInternals.H },
+  set current(value: unknown) { reactInternals.H = value },
+}
 
 function depsEqual(a: unknown[] | undefined, b: unknown[] | undefined): boolean {
   if (a === undefined || b === undefined || a.length !== b.length) return false
@@ -1337,15 +1342,15 @@ function mountView(component: (props: Record<string, unknown>) => React.ReactEle
         pool.set(chainKey, chain)
       }
       const previousChain = currentChain
-      const previousDispatcher = reactInternals.ReactCurrentDispatcher.current
+      const previousDispatcher = ReactCurrentDispatcher.current
       currentChain = chain
-      reactInternals.ReactCurrentDispatcher.current = dispatcher
+      ReactCurrentDispatcher.current = dispatcher
       let output: unknown
       try {
         chain.cursor = 0
         output = (element.type as (props: Record<string, unknown>) => unknown)(element.props ?? {})
       } finally {
-        reactInternals.ReactCurrentDispatcher.current = previousDispatcher
+        ReactCurrentDispatcher.current = previousDispatcher
         currentChain = previousChain
       }
       return renderElement(output, chainKey)
@@ -1505,10 +1510,10 @@ function makeOauthProvider(): ProviderView {
 /** One `llm-omp-transports/<route>` row as the host projects it. */
 function makeTransportAccount(overrides: Partial<TransportAccountView> = {}): TransportAccountView {
   return {
-    id: 'cursor',
-    scope: 'llm-omp-transports/cursor',
-    displayName: 'Cursor',
-    email: 'dev@cursor.example',
+    id: 'gitlab-duo',
+    scope: 'llm-omp-transports/gitlab-duo',
+    displayName: 'GitLab Duo',
+    email: 'dev@gitlab.example',
     accountId: 'user_1',
     expiresAt: Date.now() + 3_600_000,
     status: 'active',
@@ -1520,8 +1525,8 @@ function makeTransportAccount(overrides: Partial<TransportAccountView> = {}): Tr
 /** The provider row a transport route carries: a plugin route with no key pool. */
 function makeTransportProvider(): ProviderView {
   return {
-    provider: 'cursor',
-    displayName: 'Cursor',
+    provider: 'gitlab-duo',
+    displayName: 'GitLab Duo',
     source: 'dsh',
     origin: 'plugin',
     transport: true,
@@ -1532,7 +1537,7 @@ function makeTransportProvider(): ProviderView {
     accountSupported: false,
     reason: 'This route is served by a transport plugin; manage its account from this provider card.',
     settingsNs: 'llm-omp-transports',
-    settingsPath: ['providers', 'cursor'],
+    settingsPath: ['providers', 'gitlab-duo'],
     apiKeyEnv: null,
     brokerRef: null,
     extra: false,
@@ -1566,7 +1571,7 @@ function openProviderCard(view: { nodes: FlatNode[]; render: () => void }, route
 }
 
 function makeTransportAttemptView(): AccountAttemptView {
-  return { id: 'la_2_cd', provider: 'cursor', status: 'pending', notices: [], createdAt: 3, updatedAt: 4 }
+  return { id: 'la_2_cd', provider: 'gitlab-duo', status: 'pending', notices: [], createdAt: 3, updatedAt: 4 }
 }
 
 function makeAttemptView(): AccountAttemptView {
@@ -1809,7 +1814,7 @@ describe('account ui', () => {
     const unmanaged = makeState()
     unmanaged.providers[0] = {
       ...makeState().providers[0]!,
-      provider: 'google-gemini-cli',
+      provider: 'antigravity-cli',
       displayName: 'Google Gemini CLI',
       managed: false,
       configured: false,
@@ -3045,10 +3050,10 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store: createStore(harness.ctx) })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
     view.render()
     await view.flush()
-    const inline = findByClass(descendants(view.nodes, providerCard(view.nodes, 'cursor')), 'km-quota-inline')
+    const inline = findByClass(descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo')), 'km-quota-inline')
     expect(inline).toHaveLength(1)
     expect(inline[0]!.text).toContain('W 40%')
     view.unmount()
@@ -3064,11 +3069,11 @@ describe('transport account surface', () => {
     // Expanding the transport card reads usage, but with no snapshot and a
     // pending answer the row must stay free of a quota line.
     const head = findByClass(bareView.nodes, 'km-provider-head')
-      .find(node => descendants(bareView.nodes, node).some(inner => inner.text === 'cursor'))!
+      .find(node => descendants(bareView.nodes, node).some(inner => inner.text === 'gitlab-duo'))!
     ;(head.props!.onClick as () => void)()
     bareView.render()
     await bareView.flush()
-    expect(findByClass(descendants(bareView.nodes, providerCard(bareView.nodes, 'cursor')), 'km-quota-inline')).toHaveLength(0)
+    expect(findByClass(descendants(bareView.nodes, providerCard(bareView.nodes, 'gitlab-duo')), 'km-quota-inline')).toHaveLength(0)
     bareView.unmount()
     setRuntimeContext(null)
   })
@@ -3088,11 +3093,11 @@ describe('transport account surface', () => {
     const sectionTitled = (title: string): FlatNode | undefined => sections
       .find(section => descendants(view.nodes, section).some(node => node.type === 'h2' && node.text === title))
     const managedSection = sectionTitled('已接管')!
-    expect(descendants(view.nodes, managedSection).some(node => node.text === 'cursor')).toBe(true)
+    expect(descendants(view.nodes, managedSection).some(node => node.text === 'gitlab-duo')).toBe(true)
     const availableSection = sectionTitled('可添加 Providers')!
-    expect(descendants(view.nodes, availableSection).some(node => node.text === 'cursor')).toBe(false)
+    expect(descendants(view.nodes, availableSection).some(node => node.text === 'gitlab-duo')).toBe(false)
 
-    const card = providerCard(view.nodes, 'cursor')
+    const card = providerCard(view.nodes, 'gitlab-duo')
     expect(card.text).toContain('插件内置')
     expect(card.text).toContain('传输')
     // The head's state word comes from the account, never from the route's
@@ -3104,10 +3109,10 @@ describe('transport account surface', () => {
     expect(card.text).not.toContain('未接管')
 
     // The account row is the card's body, not a section of its own.
-    openProviderCard(view, 'cursor')
-    const inside = descendants(view.nodes, providerCard(view.nodes, 'cursor'))
-    expect(inside.some(node => node.text === 'llm-omp-transports/cursor')).toBe(true)
-    expect(inside.some(node => node.text === 'dev@cursor.example')).toBe(true)
+    openProviderCard(view, 'gitlab-duo')
+    const inside = descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo'))
+    expect(inside.some(node => node.text === 'llm-omp-transports/gitlab-duo')).toBe(true)
+    expect(inside.some(node => node.text === 'dev@gitlab.example')).toBe(true)
     const rows = findByClass(inside, 'km-transport-row')
     expect(rows).toHaveLength(1)
     // The row sits in the same framed container every other card uses for its
@@ -3115,7 +3120,7 @@ describe('transport account surface', () => {
     const frames = findByClass(inside, 'km-keys')
     expect(frames).toHaveLength(1)
     expect(descendants(inside, frames[0]!).some(node => node.path === rows[0]!.path)).toBe(true)
-    expect(findByClass(view.nodes, 'km-provider-managed')).toContain(providerCard(view.nodes, 'cursor'))
+    expect(findByClass(view.nodes, 'km-provider-managed')).toContain(providerCard(view.nodes, 'gitlab-duo'))
     expect(findByClass(inside, 'km-status')[0]!.text).toBe('正常')
     expect(inside.some(node => node.text.includes('有效期至'))).toBe(true)
     // No adopt / key-pool toolbar survives on a transport card.
@@ -3139,9 +3144,9 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
 
-    const panel = (): FlatNode => findByClass(descendants(view.nodes, providerCard(view.nodes, 'cursor')), 'km-models')[0]!
+    const panel = (): FlatNode => findByClass(descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo')), 'km-models')[0]!
     const head = descendants(view.nodes, panel()).find(node => node.type === 'button' && String(node.props?.className ?? '').includes('km-models-head'))!
     ;(head.props!.onClick as () => void)()
     await view.flush()
@@ -3186,9 +3191,9 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
 
-    const panel = (): FlatNode => findByClass(descendants(view.nodes, providerCard(view.nodes, 'cursor')), 'km-models')[0]!
+    const panel = (): FlatNode => findByClass(descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo')), 'km-models')[0]!
     const head = descendants(view.nodes, panel()).find(node => node.type === 'button' && String(node.props?.className ?? '').includes('km-models-head'))!
     ;(head.props!.onClick as () => void)()
     await view.flush()
@@ -3221,8 +3226,8 @@ describe('transport account surface', () => {
       setRuntimeContext({ ctx: harness.ctx, store })
       const view = mountView(KeysManagerBody)
       await view.flush()
-      openProviderCard(view, 'cursor')
-      const panel = findByClass(descendants(view.nodes, providerCard(view.nodes, 'cursor')), 'km-models')[0]!
+      openProviderCard(view, 'gitlab-duo')
+      const panel = findByClass(descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo')), 'km-models')[0]!
       const head = descendants(view.nodes, panel).find(node => node.type === 'button' && String(node.props?.className ?? '').includes('km-models-head'))!
       ;(head.props!.onClick as () => void)()
       await view.flush()
@@ -3316,12 +3321,12 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
-    const inside = descendants(view.nodes, providerCard(view.nodes, 'cursor'))
+    openProviderCard(view, 'gitlab-duo')
+    const inside = descendants(view.nodes, providerCard(view.nodes, 'gitlab-duo'))
     expect(inside.some(node => node.text === '该路由由传输插件提供，凭证就在本卡片中管理。')).toBe(true)
     expect(findByClass(inside, 'km-transport-row')).toHaveLength(0)
     // Signed out, not "not configured": a transport route mounts no profile.
-    const card = providerCard(view.nodes, 'cursor')
+    const card = providerCard(view.nodes, 'gitlab-duo')
     expect(card.text).toContain('未登录')
     expect(card.text).not.toContain('未配置')
     view.unmount()
@@ -3341,7 +3346,7 @@ describe('transport account surface', () => {
     await view.flush()
     const rows = findByClass(view.nodes, 'km-transport-row')
     expect(rows).toHaveLength(1)
-    expect(descendants(view.nodes, rows[0]!).some(node => node.text === 'llm-omp-transports/cursor')).toBe(true)
+    expect(descendants(view.nodes, rows[0]!).some(node => node.text === 'llm-omp-transports/gitlab-duo')).toBe(true)
     expect(view.nodes.some(node => node.text === '传输账户')).toBe(false)
 
     // The row is part of the section it renders in: it counts in the head and
@@ -3424,7 +3429,7 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
 
     const row = findByClass(view.nodes, 'km-transport-row')[0]!
     const inside = descendants(view.nodes, row)
@@ -3445,7 +3450,7 @@ describe('transport account surface', () => {
     await view.flush()
 
     // The route is the only argument; the flow key is the host's business.
-    expect(loginPayload).toEqual({ args: { provider: 'cursor' } })
+    expect(loginPayload).toEqual({ args: { provider: 'gitlab-duo' } })
     // The pi-ai dialog is reused: it polls the same attempt record.
     expect(view.nodes.some(node => node.text === '等待授权…')).toBe(true)
     view.unmount()
@@ -3480,7 +3485,7 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
 
     const row = findByClass(view.nodes, 'km-transport-row')[0]!
     const signIn = descendants(view.nodes, row).filter(node => node.type === 'button' && node.text.includes('登录'))
@@ -3519,7 +3524,7 @@ describe('transport account surface', () => {
     setRuntimeContext({ ctx: harness.ctx, store })
     const view = mountView(KeysManagerBody)
     await view.flush()
-    openProviderCard(view, 'cursor')
+    openProviderCard(view, 'gitlab-duo')
 
     const row = findByClass(view.nodes, 'km-transport-row')[0]!
     const del = descendants(view.nodes, row).filter(node => node.type === 'button' && node.text === '删除')
@@ -3534,7 +3539,7 @@ describe('transport account surface', () => {
     expect(confirm).toBeDefined()
     ;(confirm!.props!.onClick as () => void)()
     await view.flush()
-    expect(removed).toEqual({ args: { provider: 'cursor' } })
+    expect(removed).toEqual({ args: { provider: 'gitlab-duo' } })
     // The refreshed state no longer carries the row.
     expect(findByClass(view.nodes, 'km-transport-row')).toHaveLength(0)
     view.unmount()
@@ -3567,7 +3572,7 @@ describe('provider quick filter', () => {
     ]
     // `#34`: a transport route is a provider card of its own. The card and the
     // orphan account are different routes, so the section renders both.
-    state.providers.push({ ...makeTransportProvider(), provider: 'cursor-card', displayName: 'cursor-card' })
+    state.providers.push({ ...makeTransportProvider(), provider: 'ghost-card', displayName: 'ghost-card' })
     state.transportAccounts = [makeTransportAccount()]
     return state
   }
@@ -3653,7 +3658,7 @@ describe('provider quick filter', () => {
       // same 已接管 section, and there is no separate transport section.
       expect(findByClass(view.nodes, 'km-transport-row')).toHaveLength(state.transportAccounts!.length)
       expect(sectionTitles(view)).toEqual(['已接管', '可添加 Providers'])
-      expect(descendants(view.nodes, section(view, '已接管')).some(node => node.text === 'cursor-card')).toBe(true)
+      expect(descendants(view.nodes, section(view, '已接管')).some(node => node.text === 'ghost-card')).toBe(true)
 
       // Every count is derived from the snapshot through its own predicate —
       // never a literal, never a sum of the other chips.
@@ -3695,7 +3700,7 @@ describe('provider quick filter', () => {
       expect(chipNode(view, 'all').props?.['aria-pressed']).toBe(false)
       // Neither the transport card nor an orphan row belongs to this chip.
       expect(findByClass(view.nodes, 'km-transport-row')).toHaveLength(0)
-      expect(providerNames(view)).not.toContain('cursor-card')
+      expect(providerNames(view)).not.toContain('ghost-card')
     } finally {
       view.unmount()
       setRuntimeContext(null)
@@ -3721,7 +3726,7 @@ describe('provider quick filter', () => {
       selectChip(view, 'transport')
       // Only the routes served by a transport plugin, plus the accounts no card
       // owns: `#34` made a transport route a card, so the chip has real rows.
-      expect(providerNames(view)).toEqual(['cursor-card'])
+      expect(providerNames(view)).toEqual(['ghost-card'])
       expect(findByClass(view.nodes, 'km-transport-row')).toHaveLength(state.transportAccounts!.length)
       expect(chipNode(view, 'transport').props?.['aria-pressed']).toBe(true)
     } finally {
@@ -3758,7 +3763,7 @@ describe('provider quick filter', () => {
     // section the transport cards replaced used to render it unconditionally.
     const state = filterState()
     state.providers = state.providers.filter(provider => provider.transport !== true)
-    state.providers.push({ ...makeTransportProvider(), transport: undefined, provider: 'cursor', displayName: 'Cursor pool' })
+    state.providers.push({ ...makeTransportProvider(), transport: undefined, provider: 'gitlab-duo', displayName: 'GitLab Duo pool' })
     state.transportAccounts = [makeTransportAccount()]
     const harness = makeContext({ ok: true, value: state })
     const store = createStore(harness.ctx)
@@ -3768,10 +3773,10 @@ describe('provider quick filter', () => {
     try {
       const rows = findByClass(view.nodes, 'km-transport-row')
       expect(rows).toHaveLength(1)
-      expect(descendants(view.nodes, rows[0]!).some(node => node.text === 'llm-omp-transports/cursor')).toBe(true)
+      expect(descendants(view.nodes, rows[0]!).some(node => node.text === 'llm-omp-transports/gitlab-duo')).toBe(true)
       // The colliding card must not receive another surface's account.
       const poolCard = findByClass(view.nodes, 'km-provider').find(card =>
-        descendants(view.nodes, card).some(node => node.text === 'Cursor pool'),
+        descendants(view.nodes, card).some(node => node.text === 'GitLab Duo pool'),
       )!
       expect(descendants(view.nodes, poolCard).some(node => node.path.includes('km-transport'))).toBe(false)
       // The chip gate keeps it: an orphan is a transport account with no card,
@@ -4098,7 +4103,7 @@ describe('quota surface', () => {
     const quota: QuotaView = {
       status: 'ok',
       fetchedAt: Date.now(),
-      windows: [quotaWindow('session', 0.32, 2), quotaWindow('week', 0.92, 50)],
+      windows: [quotaWindow('session', 0.32, 2), quotaWindow('week', 0.92, 50), quotaWindow('month', 0.99, 480)],
     }
     const { view } = await mountExpanded(quotaState(quota))
     try {
@@ -4109,11 +4114,12 @@ describe('quota surface', () => {
       // countdown of the tightest one.
       const lines = findByClass(view.nodes, 'km-quota-inline')
       expect(lines).toHaveLength(1)
-      expect(lines[0]!.text).toBe('W 92% · 5h 32% · 3 天')
-      // The compact pill carries the tightest window only, in one element.
+      expect(lines[0]!.text).toBe('M 99% · W 92% · 5h 32% · 20 天')
+      // The compact pill carries the tightest window only, in one element:
+      // the monthly window outranks week and session here.
       const compact = findByClass(view.nodes, 'km-quota-compact')
       expect(compact).toHaveLength(1)
-      expect(compact[0]!.text).toBe('W 92%')
+      expect(compact[0]!.text).toBe('M 99%')
       expect(compact[0]!.props!.className).toContain('km-quota-warn')
     } finally {
       view.unmount()

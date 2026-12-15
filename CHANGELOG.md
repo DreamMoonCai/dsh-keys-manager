@@ -2,6 +2,63 @@
 
 All notable changes to dsh-keys-manager are documented here. Assembled from `.changes/unreleased/` fragments by the release-prep workflow.
 
+## [0.5.1] - 2026-12-14
+
+### Changed
+
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.5.1 to 19.6.0 on the root package and packages/llm-omp, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows retargeted to the exact 19.6.0 cohort. pnpm lock re-resolves that cohort to 19.6.0. Generated catalogs and extra-capabilities follow the new pin; row counts are unchanged (Antigravity CLI 9, factory-droid seed 84). The factory-droid USER_AGENT literal follows the pin (omp/19.6.0). 19.6.0 makes the Factory Droid and GitLab Duo providers import `standardEffort` from the pi-ai stream facade, so the lean stream shim carries that helper (comparing the `Effort.Persistent` value `"persistent"`, because the const enum cannot be read under `verbatimModuleSyntax`) and the GitLab Duo copy re-exports it; its `ANTHROPIC_THINKING` copy follows the pin's `Record<StandardEffort, number>` type. 19.6.0 widens `ModelSpec.input` to admit `'audio'`; the Devin discovered-model mirror accepts it and the row projection drops it, since Devin rows only carry text and image.
+- 构建期 @oh-my-pi/pi-ai、pi-catalog、pi-utils pin 在根目录与 packages/llm-omp 从 19.5.1 升到 19.6.0，并同步 pnpm-workspace.yaml 的 minimumReleaseAgeExclude 到精确的 19.6.0 这一组。pnpm lock 将该组重新解析到 19.6.0。生成的目录与 extra-capabilities 跟随新 pin；行数不变（Antigravity CLI 9，factory-droid 仍为 84）。factory-droid 的 USER_AGENT 字面量跟随 pin（omp/19.6.0）。19.6.0 让 Factory Droid 与 GitLab Duo provider 从 pi-ai stream facade 导入 `standardEffort`，因此精简版 stream shim 补上该辅助函数（因 const enum 在 `verbatimModuleSyntax` 下不可读取，改为比较 `Effort.Persistent` 的值 `"persistent"`），GitLab Duo 副本重新导出它；其 `ANTHROPIC_THINKING` 副本跟随 pin 的 `Record<StandardEffort, number>` 类型。19.6.0 将 `ModelSpec.input` 放宽到可含 `'audio'`；Devin 发现模型镜像接受该值，行投影时丢弃它，因为 Devin 行只含 text 与 image。
+- Upgrade the `@deepseek-ai/dsh-*` peer surface (root and `packages/llm-omp`) to `0.3.0-rc.2`; `@deepseek-ai/cordis` remains `4.2.0` and `@deepseek-ai/schemastery` remains `3.20.0`. The 0.3.0-rc.2 line declares the same public APIs this plugin uses, so no source change is needed.
+- 根包与 `packages/llm-omp` 的 `@deepseek-ai/dsh-*` peer 升到 `0.3.0-rc.2`；`@deepseek-ai/cordis` 保持 `4.2.0`，`@deepseek-ai/schemastery` 保持 `3.20.0`。本插件使用的公开 API 在 0.3.0-rc.2 未变，因此无需改源码。
+
+## [0.5.0] - 2026-12-12
+
+### Changed
+
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.9 to 19.4.10, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs follow the new pin: Antigravity CLI grows from 8 to 9 rows with `gemini-nano-banana-3`; factory-droid seed stays 84. The factory-droid USER_AGENT literal follows the pin (`omp/19.4.10`). 19.4.10's pi-ai and pi-catalog protobuf/devin wire import `isArrayBufferBacked` and `asUnsharedBytes` from `@oh-my-pi/pi-utils/bytes`, so the transport pi-utils shim re-exports those helpers. 19.4.10's coding-agent notes list breaking changes around Bash `async`, `bash.reapBackground`, and conversation-scoped extension widgets; this repo does not use them.
+- 构建期 @oh-my-pi/pi-ai、pi-catalog、pi-utils pin 从 19.4.9 升到 19.4.10，并同步 pnpm-workspace.yaml 的 minimumReleaseAgeExclude。生成的目录跟随新 pin：Antigravity CLI 从 8 行增至 9 行，新增 `gemini-nano-banana-3`；factory-droid seed 仍为 84。factory-droid 的 USER_AGENT 字面量跟随 pin（`omp/19.4.10`）。19.4.10 的 pi-ai / pi-catalog protobuf 与 devin wire 会经 shim 导入 `isArrayBufferBacked` 与 `asUnsharedBytes`，传输层 pi-utils shim 从 `@oh-my-pi/pi-utils/bytes` 重新导出它们。19.4.10 的 coding-agent 说明有破坏性变更：Bash `async`、`bash.reapBackground` 与按会话作用域的 extension widget，本仓库未使用。
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.10 to 19.5.1 on the root package and packages/llm-omp, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows retargeted to the exact 19.5.1 cohort. pnpm lock re-resolves that cohort to 19.5.1. Generated catalogs and extra-capabilities follow the new pin; row counts are unchanged (Antigravity CLI 9, factory-droid seed 84). The factory-droid USER_AGENT literal follows the pin (omp/19.5.1). 19.5.0 adds openSqliteReader to the Antigravity conversation store; the Antigravity pi-utils shim now provides that reader on the existing bun-sqlite stand-in, and the stand-in gains run plus a create:false guard so a missing store is not created. 19.5.0 also removes StreamOptions.relocateDemotedReasoning, replaces the prompt-cache-prewarm axis, and removes getSessionOwnersDir(); this repo does not reference them.
+- 构建期 @oh-my-pi/pi-ai、pi-catalog、pi-utils pin 在根目录与 packages/llm-omp 从 19.4.10 升到 19.5.1，并同步 pnpm-workspace.yaml 的 minimumReleaseAgeExclude 到精确的 19.5.1 这一组。pnpm lock 将该组重新解析到 19.5.1。生成的目录与 extra-capabilities 跟随新 pin；行数不变（Antigravity CLI 9，factory-droid 仍为 84）。factory-droid 的 USER_AGENT 字面量跟随 pin（omp/19.5.1）。19.5.0 的 Antigravity 会话库改为导入 openSqliteReader；Antigravity 的 pi-utils shim 在现有 bun-sqlite 替身上提供该读取器，并为替身补上 run 和 create:false 保护，避免缺失的库被新建。19.5.0 还移除了 StreamOptions.relocateDemotedReasoning、替换了 prompt-cache-prewarm 轴，并移除了 getSessionOwnersDir()；本仓库未引用这些接口。
+- Upgrade the `@deepseek-ai/dsh-*` peer surface (root and `packages/llm-omp`) to `0.3.0-rc.1`, `@deepseek-ai/cordis` to `4.2.0`, and `@deepseek-ai/schemastery` to `3.20.0`; the 0.3.0-rc.1 line declares the same public APIs this plugin uses, so no source change is needed.
+- 根包与 `packages/llm-omp` 的 `@deepseek-ai/dsh-*` peer 升到 `0.3.0-rc.1`，`@deepseek-ai/cordis` 升到 `4.2.0`，`@deepseek-ai/schemastery` 升到 `3.20.0`；本插件使用的公开 API 在 0.3.0-rc.1 未变，因此无需改源码。
+
+## [0.5.0-alpha.1] - 2026-12-09
+
+### Changed
+
+- Both packages move their DSH peer cohort from `^0.2.2-rc.5` to `^0.2.3-alpha.4` (harness `dsh-v0.2.2-rc.5` → `dsh-v0.2.3-alpha.4`), `@deepseek-ai/cordis` from `~4.1.0` to `~4.2.0-alpha.3`, `@deepseek-ai/schemastery` from `~3.19.0` to `~3.20.0-alpha.3`, and the root React peer to `^19.3.1`. README DSH badges follow.
+- `assertUsableApiKey` was removed from `@deepseek-ai/dsh-llm`; the omp transport now applies the shared `normalizeApiKey` from `@deepseek-ai/dsh-credentials` and raises the same `INVALID_CREDENTIAL` refusal itself. No provider behavior changes.
+- CI and release workflows move to Node `24.22.3`, the floor `0.2.3-alpha.4` declares, and the client test harness reads React 19's `__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE` dispatcher instead of the React 18 secret internals.
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.2 to 19.4.4, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs, capability indexes, oauth policy provenance, and the factory-droid USER_AGENT follow the new pin. 19.4.4 advertises no new breaking changes over 19.4.2's already-adopted surface (fixes for OpenAI-compatible reasoning fields, TLS/EPROTO retries, OpenAI login fallback port, and Claude Code-mode diagnostics).
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.4 to 19.4.5, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs, capability indexes, oauth policy provenance, and the factory-droid USER_AGENT follow the new pin. 19.4.5 advertises no new breaking changes over 19.4.4's already-adopted surface (usage-reset logging, auth-broker version status, usage.refreshInterval, fallbackImageCountBudget, resume/tree branch UI, and assorted terminal/browser/Windows fixes).
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.5 to 19.4.7, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs, capability indexes, oauth policy provenance, and the factory-droid USER_AGENT follow the new pin. Catalog row counts are unchanged (factory-droid seed still 84). 19.4.6 and 19.4.7 advertise no new breaking changes over 19.4.5's already-adopted surface (optional extension/API additions, an Exa search default change, and assorted TUI, session, worktree, and memory fixes).
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.7 to 19.4.8, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs, capability indexes, oauth policy provenance, and the factory-droid USER_AGENT follow the new pin. Catalog row counts are unchanged (factory-droid seed still 84). The extra-capabilities table gains newly listed models and drops one removed id. 19.4.8's Antigravity reconcile now imports images/shared, so the Antigravity pi-utils shim re-exports base64ImageDataFailureReason and parseImageMetadata from the mime subpath and reuses the factory-droid USER_AGENT literal. 19.4.8 advertises no new breaking changes over 19.4.7 (optional additions such as gatewayRoute and continueShortcuts, plus fixes).
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.4.8 to 19.4.9, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows. Generated catalogs follow the new pin: Antigravity CLI cost fields that were zero now carry the catalog list prices, and row counts are otherwise unchanged (factory-droid seed still 84). The factory-droid USER_AGENT literal follows the pin (`omp/19.4.9`). 19.4.9's pi-ai error graph imports `isTransientErrnoCode` and `hasTransientErrnoCode`, so the transport pi-utils shim re-exports them from `@oh-my-pi/pi-utils/fetch-retry`; the oauth shim cannot re-export that subpath without a resolution cycle, so it carries the same helpers copied from the pin. The Antigravity pi-utils shim re-exports `matchesShakenText` from `@oh-my-pi/pi-utils/shake-text`. 19.4.9's coding-agent notes list one breaking change, removal of the `encourageEdits` setting, which this repo does not use.
+- 构建期 @oh-my-pi/pi-ai、pi-catalog、pi-utils pin 从 19.4.8 升到 19.4.9，并同步 pnpm-workspace.yaml 的 minimumReleaseAgeExclude。生成的目录跟随新 pin：Antigravity CLI 原先为 0 的 cost 字段改为目录标价，行数基本不变（factory-droid seed 仍为 84）。factory-droid 的 USER_AGENT 字面量跟随 pin（`omp/19.4.9`）。19.4.9 的 pi-ai 错误路径会经 shim 导入 `isTransientErrnoCode` 与 `hasTransientErrnoCode`，传输层 pi-utils shim 从 `@oh-my-pi/pi-utils/fetch-retry` 重新导出它们；oauth shim 若重新导出该子路径会形成解析环，因此复制了 pin 中的同一实现。Antigravity pi-utils shim 从 `@oh-my-pi/pi-utils/shake-text` 重新导出 `matchesShakenText`。19.4.9 的 coding-agent 说明有一项破坏性变更：移除 `encourageEdits` 设置，本仓库未使用该设置。
+
+### Removed
+
+- Drop the unused `@oh-my-pi/pi-ai` Cursor exec-frame handoff patch (`isExternalExecHandoff`, `MCP_EXTERNAL_HANDOFF_MESSAGE`, `CursorExecContext`). The Keys Manager `cursor` route is already gone, so install no longer applies that patch.
+
+## [0.4.6] - 2026-12-04
+
+### Added
+
+- Quota readouts now show a monthly plan window for the providers that report one, alongside the five-hour and weekly windows.
+
+### Removed
+
+- The `cursor` transport route is removed: Cursor was acquired by xAI and folded into Grok Build, so the retired product's route no longer ships.
+- Stored `llm-omp-transports/cursor` credentials become inert leftovers and can be deleted manually.
+
+## [0.4.5] - 2026-12-04
+
+### Changed
+
+- Build-time `@oh-my-pi/pi-ai`, `pi-catalog`, and `pi-utils` pins move from `18.20.3` to `19.4.2`, with matching `pnpm-workspace.yaml` `patchedDependencies` / `minimumReleaseAgeExclude` rows and a re-ported Cursor exec-frame handoff patch for the `CursorExecContext` / `mcpEffect` surface (prefer local `shell`/`shellStream` when installed).
+- Drop the `google-gemini-cli` transport route (and the leftover `google-antigravity` hub surface): upstream omp 19.3+ removed those Cloud Code Assist OAuth providers. Gemini API key / Vertex are not reinvented here. Antigravity remains as the existing `antigravity-cli` ACP route only.
+- Node 22 polyfill for `RegExp.escape` (needed by pi-catalog 19.x family templates) is embedded in every omp artifact banner and vitest setup; oauth `HookTables.signOut` and regenerated capability indexes track the new pin.
+
 ## [0.4.4] - 2026-11-26
 
 ### Changed

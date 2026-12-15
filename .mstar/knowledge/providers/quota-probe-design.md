@@ -70,8 +70,8 @@ Three reset-time encodings coexist and every parser must accept all of them: ISO
 
 | Route | Reference | Why it stays `absent` |
 |---|---|---|
-| `cursor` | tokscale `usage/cursor.rs` | Shape is known (Connect POST `GetCurrentPeriodUsage`, `Connect-Protocol-Version: 1`), but the route is a **transport** account: its grant lives under `llm-omp-transports/cursor` and is read only inside the host service, while `quotaRefresh` walks the pi-ai key-pool record only. A 401 additionally needs refresh-grant rotation with write-back, which belongs to the transport adapter. |
-| `factory-droid` | magpie `factory_usage.go` (marked PLUGIN-SERVED / retired) | Same transport-route reachability as cursor (`llm-omp-transports/factory-droid`), and the endpoint expects droid's `X-Factory-Org-Id` from a sign-in record the quota path cannot see. |
+| `cursor` | tokscale `usage/cursor.rs` | The `cursor` transport route no longer ships. Stored `llm-omp-transports/cursor` grants are inert leftovers, so there is no route left to probe. |
+| `factory-droid` | magpie `factory_usage.go` (marked PLUGIN-SERVED / retired) | The grant lives under `llm-omp-transports/factory-droid` and is read only inside the host service, while `quotaRefresh` walks the pi-ai key-pool record only. The endpoint also expects droid's `X-Factory-Org-Id` from a sign-in record the quota path cannot see. |
 | `openrouter` | tokscale / magpie / oh-my-pi | No reference implements a usage read (tokscale has model pricing only, magpie the chat base, oh-my-pi no openrouter usage provider), so `GET /api/v1/key`'s field shape is unconfirmed — no guessed parser. |
 | `ollama-cloud` | oh-my-pi `usage/ollama.ts` | States there is no standalone quota API for Ollama; a balance read would carry no window to normalize. |
 

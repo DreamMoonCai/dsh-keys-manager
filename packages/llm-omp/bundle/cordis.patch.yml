@@ -1,5 +1,6 @@
 # Mounts the llm-omp-transports transport plugin when this package is installed on its
-# own. It owns the `cursor` and `devin` LLM routes and the
+# own. It owns the omp transport LLM routes (`devin`, `antigravity-cli`,
+# `factory-droid`, `gitlab-duo`, `gitlab-duo-agent`) and the
 # `llm-omp-transports/<provider>` credential scope.
 - insert:
     - id: llm-omp-transports

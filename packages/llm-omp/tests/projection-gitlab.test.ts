@@ -72,8 +72,8 @@ async function collect(events: readonly OmpAssistantMessageEvent[], signal?: Abo
     (async function* () {
       yield* events
     })(),
-    signal,
     GITLAB_DUO_AGENT_PROFILE,
+    signal,
   )) {
     chunks.push(chunk)
   }
@@ -148,7 +148,7 @@ describe('projectGitLabDuoAgentRequest', () => {
     ).toThrowError(expect.objectContaining({ code: UNSUPPORTED_REASONING_EFFORT }))
   })
 
-  it('refuses images and a late system message', () => {
+  it('refuses images and folds a late system message into the prompt prefix', () => {
     expect(() =>
       projectGitLabDuoAgentRequest(
         ROW,
@@ -157,16 +157,18 @@ describe('projectGitLabDuoAgentRequest', () => {
       ),
     ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
 
-    expect(() =>
-      projectGitLabDuoAgentRequest(
-        ROW,
-        request([
-          createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
-          createSystemMessage('late instructions'),
-        ]),
-        't',
-      ),
-    ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
+    const folded = projectGitLabDuoAgentRequest(
+      ROW,
+      request([
+        createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
+        createSystemMessage('late instructions'),
+      ]),
+      't',
+    )
+    expect(folded.context.systemPrompt).toEqual(['late instructions'])
+    expect(folded.context.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'Hi' }], timestamp: 0 },
+    ])
   })
 
   it('replays tool calls and results, which is the transcript the goal replays', () => {
@@ -385,7 +387,7 @@ describe('projectGitLabDuoRequest', () => {
     expect(projected.model).toMatchObject({ upstreamModelId: 'gpt-5.2-codex', apiRoute: 'openai-responses' })
   })
 
-  it('projects the shared context and refuses images, a late system prompt and bad tool arguments', () => {
+  it('projects the shared context and refuses images and bad tool arguments', () => {
     const projected = projectGitLabDuoRequest(
       PROXY_ROW,
       proxyRequest(
@@ -401,16 +403,15 @@ describe('projectGitLabDuoRequest', () => {
       projectGitLabDuoRequest(PROXY_ROW, proxyRequest([createUserMessage({ content: [IMAGE], source: { kind: 'user' } })]), 't'),
     ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
 
-    expect(() =>
-      projectGitLabDuoRequest(
-        PROXY_ROW,
-        proxyRequest([
-          createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
-          createSystemMessage('late'),
-        ]),
-        't',
-      ),
-    ).toThrowError(expect.objectContaining({ code: CONTENT_UNSUPPORTED }))
+    const folded = projectGitLabDuoRequest(
+      PROXY_ROW,
+      proxyRequest([
+        createUserMessage({ content: [{ type: 'text', text: 'Hi' }], source: { kind: 'user' } }),
+        createSystemMessage('late'),
+      ]),
+      't',
+    )
+    expect(folded.context.systemPrompt).toEqual(['late'])
 
     expect(() =>
       projectGitLabDuoRequest(
@@ -449,7 +450,6 @@ describe('projectGitLabDuoRequest', () => {
       (async function* () {
         yield* events
       })(),
-      undefined,
       PROXY_PROFILE,
     )) {
       chunks.push(chunk)

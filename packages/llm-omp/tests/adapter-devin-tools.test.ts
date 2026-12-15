@@ -1,7 +1,7 @@
 /**
  * Adapter-level tests: Devin's tool handoff over recorded turns.
  *
- * Unlike Cursor, the Devin transport keeps no private marker on a call it
+ * The Devin transport keeps no private marker on a call it
  * answered itself: every `toolCall` it emits is DSH's to execute. The adapter
  * therefore finishes the turn `tool-calls` and hands over the projected call;
  * these tests pin that, the advertised declarations, and the replayed history.

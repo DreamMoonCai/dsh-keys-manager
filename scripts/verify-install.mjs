@@ -8,7 +8,7 @@
  * DSH's loader can mount two components from one installed plugin.
  *
  * Does NOT prove: the plugin-manager detail page and its enable/disable
- * toggles (that rendering is DSH's own Web UI), or any Cursor network behavior.
+ * toggles (that rendering is DSH's own Web UI), or any provider network behavior.
  *
  * The run is fully local and needs no registry access: both tarballs come from
  * `pnpm pack`, the root's `dsh-llm-omp-transports@^0.1.0` dependency is mapped
