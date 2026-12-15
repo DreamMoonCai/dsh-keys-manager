@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "dsh-llm-omp-transports",
-  "version": "0.5.1-fork.1",
+  "version": "0.5.1-fork.2",
   "type": "module",
   "description": "DSH transport plugin: serves providers whose wire protocols only oh-my-pi's own transport code can speak (Cursor, Devin, Antigravity CLI, Factory Droid, and GitLab Duo), by registering its own routes on the dsh-llm seam.",
   "keywords": [
