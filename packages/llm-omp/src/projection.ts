@@ -1195,6 +1195,11 @@ function classifyFailure(message: string, status: number | undefined, profile: R
   if (status === 404) return 'NOT_FOUND'
   if (status === 429) return 'RATE_LIMIT'
   if (status !== undefined && status >= 500) return 'SERVER'
+  // Cursor reports an upstream model-connectivity failure as 400 PROVIDER_ERROR.
+  // The request was well-formed and the provider could not be reached, so the
+  // status alone would call it a malformed request and end the retry loop after
+  // the one attempt whose errorId was still transient.
+  if (status === 400 && /\bPROVIDER_ERROR\b/.test(message)) return 'SERVER'
   if (status === 400 || status === 413) return 'INVALID_REQUEST'
   if (/\bRESOURCE_EXHAUSTED\b|\bRATE_LIMITED\b|\bGENERIC_RATE_LIMIT_EXCEEDED\b/.test(message)) return 'RATE_LIMIT'
   if (/\bNOT_FOUND\b|\bFILE_NOT_FOUND\b/.test(message)) return 'NOT_FOUND'

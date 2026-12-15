@@ -936,7 +936,11 @@ describe('projectEvents', () => {
     })
   })
 
-  it('keeps a 400 without the transport verdict terminal', async () => {
+  it('classifies a 400 PROVIDER_ERROR as SERVER, not as a malformed request', async () => {
+    // Cursor reports an upstream model-connectivity failure as 400 PROVIDER_ERROR.
+    // The request is well-formed; the provider could not be reached. A status-only
+    // reading calls it INVALID_REQUEST, which ends the retry loop after the one
+    // attempt whose errorId was still transient.
     const chunks = await collect([
       {
         type: 'error',
@@ -947,7 +951,31 @@ describe('projectEvents', () => {
           stopReason: 'error',
           content: [],
           usage: usage(),
-          errorMessage: 'Cursor PROVIDER_ERROR: bad request',
+          errorMessage: "Cursor PROVIDER_ERROR: Provider Error: We're having trouble connecting to the model provider.",
+          errorStatus: 400,
+          errorId: 400,
+        },
+      },
+    ])
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'finish',
+      reason: { kind: 'error', failure: { code: 'SERVER', status: 400 } },
+    })
+  })
+
+  it('keeps a 400 without PROVIDER_ERROR terminal', async () => {
+    const chunks = await collect([
+      {
+        type: 'error',
+        reason: 'error',
+        error: {
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          stopReason: 'error',
+          content: [],
+          usage: usage(),
+          errorMessage: 'Cursor INVALID_REQUEST: bad request',
           errorStatus: 400,
           errorId: 400,
         },
