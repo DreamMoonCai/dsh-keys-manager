@@ -16,8 +16,9 @@ allowBuilds:
 # @oh-my-pi 19.5.1 pins while they are still fresh, and these are the pins the
 # omp transport is built against. Remove only by bumping to ages that pass.
 # Exact versions only; the @deepseek-ai/* DSH cohort needs no rows while it
-# resolves under the configured policy, so re-add them only if a later bump
-# trips it again.
+# resolves under the configured policy. The rc.3 train tripped the window on
+# 2026-12-16 (pnpm install --no-frozen-lockfile refused all 12 exact versions
+# below), so remove those rows once they age past the window.
 minimumReleaseAgeExclude:
   - '@oh-my-pi/omptype@19.6.0'
   - '@oh-my-pi/pi-ai@19.6.0'
@@ -31,15 +32,15 @@ minimumReleaseAgeExclude:
   - '@oh-my-pi/pi-natives@19.6.0'
   - '@oh-my-pi/pi-utils@19.6.0'
   - '@oh-my-pi/pi-wire@19.6.0'
-  - '@deepseek-ai/cordis@4.2.0'
-  - '@deepseek-ai/cosmokit@1.10.0'
-  - '@deepseek-ai/dsh-brand@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-credentials@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-error@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-launch-environment@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-llm@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-timeout@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-util-values@0.3.0-rc.2'
-  - '@deepseek-ai/schemastery@3.20.0'
+  - '@deepseek-ai/cordis@4.2.1'
+  - '@deepseek-ai/cosmokit@1.10.1'
+  - '@deepseek-ai/dsh-brand@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-credentials@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-error@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-launch-environment@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-llm@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-timeout@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.3'
+  - '@deepseek-ai/dsh-util-values@0.3.0-rc.3'
+  - '@deepseek-ai/schemastery@3.20.1'
