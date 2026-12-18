@@ -1,8 +1,8 @@
 /**
  * Generated GitLab Duo agent model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key
- * `gitlab-duo-agent` (1 row, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb). Regenerate with
+ * Source: `@oh-my-pi/pi-catalog@19.7.0` `src/models.json` key
+ * `gitlab-duo-agent` (1 row, sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb). Regenerate with
  * `pnpm -C packages/llm-omp run generate:catalog`.
  *
  * The route's live GraphQL discovery is a non-goal for this slice, so the picker
@@ -17,10 +17,10 @@ import type { GitLabDuoAgentModelRow } from '../omp.js'
 /** Provenance of {@link GITLAB_DUO_AGENT_MODELS}. */
 export const GITLAB_DUO_AGENT_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '19.6.0',
+  version: '19.7.0',
   file: 'src/models.json',
   key: 'gitlab-duo-agent',
-  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
+  sourceHash: 'sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb',
   rowCount: 1,
 } as const
 

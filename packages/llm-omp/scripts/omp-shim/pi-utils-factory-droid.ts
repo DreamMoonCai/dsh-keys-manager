@@ -52,7 +52,7 @@ export const APP_URL: string = 'https://omp.sh/'
  * own wire sends `factory-cli/<version>`; the value is only read by the shared
  * header helpers of the providers it borrows.)
  */
-export const USER_AGENT = 'omp/19.6.0'
+export const USER_AGENT = 'omp/19.7.0'
 
 /** Application label for usage attribution, honouring the pin's `OMP_APP_NAME`. */
 export function getAppName(): string {
