@@ -1,8 +1,8 @@
 /**
  * Generated Cursor model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key `cursor`
- * (199 rows, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
+ * Source: `@oh-my-pi/pi-catalog@19.7.0` `src/models.json` key `cursor`
+ * (203 rows, sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
  *
  * Rows that advertise efforts without routing them are carried unchanged, and
  * on each of them every advertised effort resolves to the same wire id (the
@@ -16,11 +16,11 @@ import type { CursorModelRow } from '../omp.js'
 /** Provenance of {@link CURSOR_MODELS}. */
 export const CURSOR_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '19.6.0',
+  version: '19.7.0',
   file: 'src/models.json',
   key: 'cursor',
-  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
-  rowCount: 199,
+  sourceHash: 'sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb',
+  rowCount: 203,
 } as const
 
 /** Every Cursor model the pinned catalog serves, sorted by id. */
@@ -6980,6 +6980,182 @@ export const CURSOR_MODELS: readonly CursorModelRow[] = [
       }
     },
     "requestModelId": "gpt-6.2-sol-low-fast",
+    "requiresGlyphTokenization": false
+  },
+  {
+    "id": "gpt-6.3-astra",
+    "name": "GPT-6.3 Astra",
+    "baseUrl": "https://api2.cursor.sh",
+    "contextWindow": 272000,
+    "maxTokens": 64000,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "cursorMaxMode": false,
+    "cursorMaxModeRoutes": {
+      "gpt-6.3-astra-high": false,
+      "gpt-6.3-astra-low": false,
+      "gpt-6.3-astra-max": false,
+      "gpt-6.3-astra-medium": false,
+      "gpt-6.3-astra-xhigh": false
+    },
+    "thinking": {
+      "mode": "effort",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "effortRouting": {
+        "high": "gpt-6.3-astra-high",
+        "low": "gpt-6.3-astra-low",
+        "max": "gpt-6.3-astra-max",
+        "medium": "gpt-6.3-astra-medium",
+        "xhigh": "gpt-6.3-astra-xhigh"
+      }
+    },
+    "requestModelId": "gpt-6.3-astra-high",
+    "requiresGlyphTokenization": false
+  },
+  {
+    "id": "gpt-6.3-astra-1m",
+    "name": "GPT-6.3 Astra 1M",
+    "baseUrl": "https://api2.cursor.sh",
+    "contextWindow": 1000000,
+    "maxTokens": 64000,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "cursorMaxMode": true,
+    "cursorMaxModeRoutes": {
+      "gpt-6.3-astra-high": true,
+      "gpt-6.3-astra-low": true,
+      "gpt-6.3-astra-max": true,
+      "gpt-6.3-astra-medium": true,
+      "gpt-6.3-astra-xhigh": true
+    },
+    "thinking": {
+      "mode": "effort",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "effortRouting": {
+        "high": "gpt-6.3-astra-high",
+        "low": "gpt-6.3-astra-low",
+        "max": "gpt-6.3-astra-max",
+        "medium": "gpt-6.3-astra-medium",
+        "xhigh": "gpt-6.3-astra-xhigh"
+      }
+    },
+    "requestModelId": "gpt-6.3-astra-high",
+    "requiresGlyphTokenization": false
+  },
+  {
+    "id": "gpt-6.3-astra-1m-fast",
+    "name": "GPT-6.3 Astra 1M Fast",
+    "baseUrl": "https://api2.cursor.sh",
+    "contextWindow": 1000000,
+    "maxTokens": 64000,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "cursorMaxMode": true,
+    "cursorMaxModeRoutes": {
+      "gpt-6.3-astra-high-fast": true,
+      "gpt-6.3-astra-low-fast": true,
+      "gpt-6.3-astra-max-fast": true,
+      "gpt-6.3-astra-medium-fast": true,
+      "gpt-6.3-astra-xhigh-fast": true
+    },
+    "thinking": {
+      "mode": "effort",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "effortRouting": {
+        "high": "gpt-6.3-astra-high-fast",
+        "low": "gpt-6.3-astra-low-fast",
+        "max": "gpt-6.3-astra-max-fast",
+        "medium": "gpt-6.3-astra-medium-fast",
+        "xhigh": "gpt-6.3-astra-xhigh-fast"
+      }
+    },
+    "requestModelId": "gpt-6.3-astra-low-fast",
+    "requiresGlyphTokenization": false
+  },
+  {
+    "id": "gpt-6.3-astra-fast",
+    "name": "GPT-6.3 Astra Fast",
+    "baseUrl": "https://api2.cursor.sh",
+    "contextWindow": 272000,
+    "maxTokens": 64000,
+    "input": [
+      "text",
+      "image"
+    ],
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "cursorMaxMode": false,
+    "cursorMaxModeRoutes": {
+      "gpt-6.3-astra-high-fast": false,
+      "gpt-6.3-astra-low-fast": false,
+      "gpt-6.3-astra-max-fast": false,
+      "gpt-6.3-astra-medium-fast": false,
+      "gpt-6.3-astra-xhigh-fast": false
+    },
+    "thinking": {
+      "mode": "effort",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "effortRouting": {
+        "high": "gpt-6.3-astra-high-fast",
+        "low": "gpt-6.3-astra-low-fast",
+        "max": "gpt-6.3-astra-max-fast",
+        "medium": "gpt-6.3-astra-medium-fast",
+        "xhigh": "gpt-6.3-astra-xhigh-fast"
+      }
+    },
+    "requestModelId": "gpt-6.3-astra-low-fast",
     "requiresGlyphTokenization": false
   },
   {
