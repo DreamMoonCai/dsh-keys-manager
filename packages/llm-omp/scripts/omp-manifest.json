@@ -1,14 +1,14 @@
 {
-  "ompVersion": "19.6.0",
-  "piCatalogVersion": "19.6.0",
-  "piUtilsVersion": "19.6.0",
+  "ompVersion": "19.7.0",
+  "piCatalogVersion": "19.7.0",
+  "piUtilsVersion": "19.7.0",
   "esbuildVersion": "0.28.2",
   "entries": {
     "cursor": {
       "entry": "lib/omp/cursor.mjs",
       "metafile": "lib/omp/cursor.metafile.json",
       "moduleCount": 164,
-      "bytes": 1695060,
+      "bytes": 1695308,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -56,7 +56,7 @@
       "entry": "lib/omp/devin.mjs",
       "metafile": "lib/omp/devin.metafile.json",
       "moduleCount": 155,
-      "bytes": 1569466,
+      "bytes": 1570599,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -99,8 +99,8 @@
     "factory-droid": {
       "entry": "lib/omp/factory-droid.mjs",
       "metafile": "lib/omp/factory-droid.metafile.json",
-      "moduleCount": 253,
-      "bytes": 2397109,
+      "moduleCount": 257,
+      "bytes": 2413622,
       "piUtilsShim": "scripts/omp-shim/pi-utils-factory-droid.ts",
       "shimImports": {
         "pi-utils": [
@@ -156,8 +156,8 @@
     "gitlab-duo": {
       "entry": "lib/omp/gitlab-duo.mjs",
       "metafile": "lib/omp/gitlab-duo.metafile.json",
-      "moduleCount": 289,
-      "bytes": 3042732,
+      "moduleCount": 294,
+      "bytes": 3067753,
       "piUtilsShim": "scripts/omp-shim/pi-utils-gitlab-duo.ts",
       "shimImports": {
         "pi-utils": [
@@ -219,7 +219,7 @@
       "entry": "lib/omp/gitlab-duo-agent.mjs",
       "metafile": "lib/omp/gitlab-duo-agent.metafile.json",
       "moduleCount": 142,
-      "bytes": 1245271,
+      "bytes": 1245131,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -259,7 +259,7 @@
       "entry": "lib/omp/antigravity-cli.mjs",
       "metafile": "lib/omp/antigravity-cli.metafile.json",
       "moduleCount": 138,
-      "bytes": 1322359,
+      "bytes": 1324550,
       "piUtilsShim": "scripts/omp-shim/pi-utils-antigravity.ts",
       "bunGlobalShim": "scripts/omp-shim/bun-global-antigravity.ts",
       "bunModulesShim": "scripts/omp-shim/bun-modules-antigravity.ts",
@@ -310,7 +310,7 @@
       "entry": "lib/omp/antigravity-login.mjs",
       "metafile": "lib/omp/antigravity-login.metafile.json",
       "moduleCount": 95,
-      "bytes": 1046975,
+      "bytes": 1048636,
       "piUtilsShim": "scripts/omp-shim/pi-utils-antigravity.ts",
       "bunGlobalShim": "scripts/omp-shim/bun-global-antigravity.ts",
       "bunModulesShim": "scripts/omp-shim/bun-modules-antigravity.ts",
@@ -397,9 +397,9 @@
     "@oh-my-pi/pi-ai/src/providers/cursor.ts": "sha256:f78ba997d6045bee57cb0968bf9113ffef47eddf639fff50c47c2b00aab23bba",
     "@oh-my-pi/pi-catalog/src/discovery/cursor-proto.ts": "sha256:1079721f5231dbaf94b944fe6b1342e86ad72eedd8af319ff6a4ee883c73f9ec",
     "@oh-my-pi/pi-catalog/src/wire/cursor.ts": "sha256:1fead4198e3622d8d0b40ea83cb718f2927cf51a05b598ffd048212aa1a7e886",
-    "@oh-my-pi/pi-catalog/src/compat/rules/auth/cursor.kdl": "sha256:91e418257bb11fa6d32c0eadcbe2f25947d39ef2fcc0577fcf17de1694febe4b",
+    "@oh-my-pi/pi-catalog/src/compat/rules/auth/cursor.kdl": "sha256:3f04d7391455bdf63262cf72fc2e7e25326340c73cf82a0cfd98b204f8689077",
     "@oh-my-pi/pi-ai/src/providers/cursor-external-tool-handoff.md": "sha256:620487ffda8ccfb39fa60700d9aae63a752c8f4359cf0939ddb125734d668b5d",
-    "@oh-my-pi/pi-catalog/src/models.json": "sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb",
+    "@oh-my-pi/pi-catalog/src/models.json": "sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb",
     "@oh-my-pi/pi-utils/src/json-lexer.ts": "sha256:c3ccb7932cd36a39db5c6a2f0cd331c8f91dddb56e621aa29b1f61b4c35757ef",
     "@oh-my-pi/pi-utils/src/json-parse.ts": "sha256:b7ae4939bc9f2453b97892736b04aab78a0c9974c6b2494782dab942bdc3a5c1",
     "@oh-my-pi/pi-ai/src/providers/devin.ts": "sha256:100c332ee32b5a393aea0da8e7421f20a9929cf5f9ad165aa61444dd478524a4",
@@ -411,27 +411,27 @@
     "@oh-my-pi/pi-catalog/src/wire/devin.ts": "sha256:f71a024aecf115b8e84d14bca9dbff1e8ba6fa25496281936755d89924e0cdd1",
     "@oh-my-pi/pi-catalog/src/wire/devin-proto.ts": "sha256:325a716945b52580b4b00ff0436700b9418eb8458025701689114e27f1ea10d1",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/devin.kdl": "sha256:60188c233d15d9bcb2fdd3121602badce4860b6129bd8e4775464c00652badb1",
-    "@oh-my-pi/pi-ai/src/providers/factory-droid.ts": "sha256:0adc501aa140caf592740400eb94fef6393c9a9a20f0bb364e52a89f32b9d884",
+    "@oh-my-pi/pi-ai/src/providers/factory-droid.ts": "sha256:31eae85fb84856a112e048fc61bbfa439a469788d9d901a54dbdad4b3171419c",
     "@oh-my-pi/pi-ai/src/providers/factory-droid/gemini.ts": "sha256:ffec82528929012af8ec65e9cd1866fb2e55e84c0db91663d37a1bf58ee5d2a3",
     "@oh-my-pi/pi-ai/src/providers/factory-droid/droid-identity.md": "sha256:389b9faa6de5eb3dc9b288f349af41346f44ec60122504578cbe226f55803aff",
     "@oh-my-pi/pi-ai/src/providers/register-builtins.ts": "sha256:7eed21c0dc376e273985719bb70cb96acc14750e4f6bc9be3d632063e3da3a7d",
-    "@oh-my-pi/pi-ai/src/stream.ts": "sha256:1e1669a8ca24433cd624cb6d2969b628346e8cf92531adbd5a31a7dd864fb9cf",
+    "@oh-my-pi/pi-ai/src/stream.ts": "sha256:d703eaf81fc41cbc418342773592c63952864f504b8f5c0968e2d15d4416a25a",
     "@oh-my-pi/pi-ai/src/env-api-key.ts": "sha256:fca4963934d4a766a6a0b765029cc0ddef83edc25e3c80b7bd6f514220a1f000",
-    "@oh-my-pi/pi-ai/src/providers/anthropic.ts": "sha256:78ca7d05bfcbfd56292b66a3459b6844c29c319dfa2f2748ec6c740508e85565",
-    "@oh-my-pi/pi-ai/src/providers/openai-completions.ts": "sha256:cb01c9bed273215710074d8bc2733ee8325069c99211fbb2ffec9b8c158eb460",
-    "@oh-my-pi/pi-ai/src/providers/openai-responses.ts": "sha256:fce695ab365217ce071c81ce79cd987af0fc6e28d90a81a667c72b31199e6f68",
+    "@oh-my-pi/pi-ai/src/providers/anthropic.ts": "sha256:9e80b883e6b7e277a74260ebf9e07a907887e3470de8b43d1b0b23d8ec308907",
+    "@oh-my-pi/pi-ai/src/providers/openai-completions.ts": "sha256:467437a5483905b86fa9081c5ac1a7ac3f4076c5f41591d7d1cc55a414a1c1a5",
+    "@oh-my-pi/pi-ai/src/providers/openai-responses.ts": "sha256:fa437076f99408f6471c6a177f847f5ef66a6e9b787cde73b3bd20d6279fedaa",
     "@oh-my-pi/pi-ai/src/providers/responses-websocket-connection.ts": "sha256:fb376bb6a25ec5689ed0a17ee152b974b1a02fd619d38af81ea769ce3541be6a",
     "@oh-my-pi/pi-ai/src/auth-retry.ts": "sha256:5f8ecdc1b9bac6957c5b98eb7c095921a9a05cdbb4c8cc0542804685ca69b2b7",
     "@oh-my-pi/pi-ai/src/utils/deterministic-id.ts": "sha256:7704483833ecc515355ab5ea064042aff9228860bc97aa55e5a822f7708833b7",
     "@oh-my-pi/pi-catalog/src/wire/factory-droid.ts": "sha256:2786887a5a8295c2eb683fb58b9b2b66381060a050d744838afd6335cda749cd",
     "@oh-my-pi/pi-catalog/src/compat/factory-droid.ts": "sha256:d7f606fd55014548ddfdecc433daf72e0769d9a9eaa27caaa08f2b5e48c5869f",
-    "@oh-my-pi/pi-catalog/src/compat/rules.json": "sha256:791ce82ab27870a4ad7308f71a64e6c0145d07459230a53d5efdd8308f7b4a9c",
+    "@oh-my-pi/pi-catalog/src/compat/rules.json": "sha256:cba32bcf9bf13eba326fec83ceab4a556aa57115709079db080d16a8d67314c9",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/factory-droid.kdl": "sha256:da78b2ffafc1233de69829a1d20a6b3d82e3dbcbe4f3a774b2d2472151242988",
     "@oh-my-pi/pi-ai/src/providers/gitlab-duo-workflow.ts": "sha256:8bf09e097519d5c9a6b9a52304aeb0d36a0f9b971172c229a6bb5345eb9bfa2b",
     "@oh-my-pi/pi-ai/src/providers/gitlab-duo-workflow-chatml-note.md": "sha256:a7515461d078aefde75918f34dc4088f1b7100e4b4c25182d154186800adeafd",
     "@oh-my-pi/pi-catalog/src/discovery/gitlab-duo-workflow.ts": "sha256:631b2d7412b12efa467b7dc92d7dbcca016d385fff06b5168a5b97228d4b5489",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/gitlab-duo-agent.kdl": "sha256:20480a0c4215f4d39cfb66ff4583b5a9cb58626cc9e2c3ae8d27de1f8e1c2432",
-    "@oh-my-pi/pi-ai/src/providers/gitlab-duo.ts": "sha256:eb50c8afd4153c0dafd7a3b897bca3264d104f45a57041d1d2031d70cbee57de",
+    "@oh-my-pi/pi-ai/src/providers/gitlab-duo.ts": "sha256:d5211676e10793bc0a951281109d1315bc10f9254c671bed80b1756853696c7e",
     "@oh-my-pi/pi-catalog/src/provider-models/special.ts": "sha256:8dfafc6b1bc4e6bd647df4616c6c3156fc74e306f381f22c55db909096400e44",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/gitlab-duo.kdl": "sha256:9b96d43c8a00ef95ab34519779558b330b16244d93f604d1d9f70313e2781548"
   }

@@ -1,6 +1,6 @@
-﻿{
+{
   "name": "dsh-llm-omp-transports",
-  "version": "0.5.1-fork.2",
+  "version": "0.5.2-fork.1",
   "type": "module",
   "description": "DSH transport plugin: serves providers whose wire protocols only oh-my-pi's own transport code can speak (Cursor, Devin, Antigravity CLI, Factory Droid, and GitLab Duo), by registering its own routes on the dsh-llm seam.",
   "keywords": [
@@ -53,24 +53,24 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-authorization": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-error": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-settings": "^0.3.0-rc.2",
-    "@deepseek-ai/schemastery": "~3.20.0"
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-authorization": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-settings": "^0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "~3.20.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-error": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
-    "@deepseek-ai/schemastery": "~3.20.0",
-    "@oh-my-pi/pi-ai": "19.6.0",
-    "@oh-my-pi/pi-catalog": "19.6.0",
-    "@oh-my-pi/pi-utils": "19.6.0",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "~3.20.1",
+    "@oh-my-pi/pi-ai": "19.7.0",
+    "@oh-my-pi/pi-catalog": "19.7.0",
+    "@oh-my-pi/pi-utils": "19.7.0",
     "esbuild": "^0.28.2"
   }
 }

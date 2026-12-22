@@ -1,8 +1,8 @@
 /**
  * Generated Antigravity CLI model table — do not edit by hand.
  *
- * Source: `@oh-my-pi/pi-catalog@19.6.0` `src/models.json` key `antigravity-cli`
- * (9 rows, sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
+ * Source: `@oh-my-pi/pi-catalog@19.7.0` `src/models.json` key `antigravity-cli`
+ * (9 rows, sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb). Regenerate with `pnpm -C packages/llm-omp run generate:catalog`.
  *
  * The drift gate in `tests/build-antigravity.test.ts` pins the same package version
  * and source hash, so an omp bump fails there before this table can describe
@@ -18,10 +18,10 @@ import type { GoogleModelRow } from '../omp.js'
 /** Provenance of {@link ANTIGRAVITY_CLI_MODELS}. */
 export const ANTIGRAVITY_CLI_CATALOG_SOURCE = {
   package: '@oh-my-pi/pi-catalog',
-  version: '19.6.0',
+  version: '19.7.0',
   file: 'src/models.json',
   key: 'antigravity-cli',
-  sourceHash: 'sha256:b79e03b4520a58fcffa4946c977bf22b12f2b2b181ee108dd9c8f3a8a72090cb',
+  sourceHash: 'sha256:b816f190b4281bc556d5240a241bb7f7cee419f2bf000d4e5a30468876878dfb',
   rowCount: 9,
 } as const
 
@@ -145,6 +145,7 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
     "reasoning": true,
     "identity": {
       "class": "gemini",
+      "family": "argon",
       "revision": "4.0.0"
     },
     "compat": {},
@@ -177,6 +178,7 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
     "reasoning": true,
     "identity": {
       "class": "gemini",
+      "family": "carbon",
       "revision": "4.0.0"
     },
     "compat": {},
@@ -209,6 +211,7 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
     "reasoning": true,
     "identity": {
       "class": "gemini",
+      "family": "hydrogen",
       "revision": "4.0.0"
     },
     "compat": {},
@@ -242,6 +245,7 @@ export const ANTIGRAVITY_CLI_MODELS: readonly GoogleModelRow[] = [
     "reasoning": true,
     "identity": {
       "class": "gemini",
+      "family": "neon",
       "revision": "4.0.0"
     },
     "compat": {},

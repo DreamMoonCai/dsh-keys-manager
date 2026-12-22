@@ -1,6 +1,6 @@
 {
   "name": "dsh-keys-manager",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "type": "module",
   "description": "Multi-key management for DSH providers: sticky per-session round-robin, retry failover, cooldown recovery, and searchable extra providers.",
   "repository": {
@@ -74,28 +74,28 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-client-connection": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-models": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-error": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-settings": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-typert-registry": "^0.3.0-rc.2",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-client-connection": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings-models": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-settings": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-registry": "^0.3.0-rc.3",
     "react": "^19.3.1"
   },
   "dependencies": {
     "dsh-llm-omp-transports": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@oh-my-pi/pi-ai": "19.6.0",
-    "@oh-my-pi/pi-catalog": "19.6.0",
-    "@oh-my-pi/pi-utils": "19.6.0",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@oh-my-pi/pi-ai": "19.7.0",
+    "@oh-my-pi/pi-catalog": "19.7.0",
+    "@oh-my-pi/pi-utils": "19.7.0",
     "@types/node": "^22.20.0",
     "@types/react": "~19.3.3",
     "esbuild": "^0.28.2",
