@@ -58,6 +58,7 @@ import {
   ToolCallId,
   attributionHeaders,
   isContextWindowExceededError,
+  offloadedImageText,
 } from '@deepseek-ai/dsh-llm'
 import type {
   AssistantMessage as DshAssistantMessage,
@@ -820,6 +821,8 @@ function plainContent(
   return content.flatMap((block): OmpContentBlock[] => {
     if (block.type === 'text') return [{ type: 'text', text: block.text }]
     if (block.type === 'image') {
+      // A durable image-offload decision replaces the occurrence with placeholder text; the route sends no bytes for it.
+      if (block.offloaded === true) return [{ type: 'text', text: offloadedImageText(block.attachment) }]
       const resolved = images?.get(String(block.attachment.attachmentId))
       // A route that carries images still refuses one whose bytes were not read:
       // forwarding a reference the wire cannot resolve would fail the turn later,
@@ -896,6 +899,7 @@ function historyToolResult(
     content: message.content.map(block => {
       if (block.type === 'text') return { type: 'text', text: block.text }
       if (block.type === 'image') {
+        if (block.offloaded === true) return { type: 'text', text: offloadedImageText(block.attachment) }
         const resolved = images?.get(String(block.attachment.attachmentId))
         if (resolved === undefined) throw imageNotResolved(block.attachment.attachmentId, 'tool', profile)
         return { type: 'image', data: resolved.data, mimeType: resolved.mimeType }

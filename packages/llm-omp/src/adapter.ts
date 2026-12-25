@@ -17,16 +17,24 @@
  * @module dsh-llm-omp-transports/adapter
  */
 import {
+  IMAGE_OFFLOAD_REQUIRED_CODE,
   INVALID_CREDENTIAL_CODE,
   LlmAdapter,
   LlmError,
   ReasoningEffortId,
+  offloadedImageText,
+  requestImageHandleText,
+  requiredImageOffload,
   resolveRetryPolicy,
+  textOnlyImageText,
 } from '@deepseek-ai/dsh-llm'
 import { normalizeApiKey } from '@deepseek-ai/dsh-credentials'
 import type {
   ContentBlock,
   GenerateOptions,
+  ImageBlock,
+  LlmImageRequestPrice,
+  LlmImageRequestPricing,
   LlmModelInfo,
   LlmProviderInfo,
   LlmResolvedModelInfo,
@@ -121,6 +129,60 @@ function assertUsableApiKey(raw: string, pkg: string, ref: string): string {
  */
 const TEXT_ONLY: readonly ModelModality[] = ['text']
 
+/** Route-owned request image limits, matching the DSH pi-ai defaults. */
+const MAX_REQUEST_IMAGE_BYTES = 20 * 1024 * 1024
+const REQUEST_IMAGE_MAX_PIXELS = 2048 * 2048
+/** Per-image raw-byte cap: one twentieth of the request budget, scaled from base64. */
+const REQUEST_IMAGE_MAX_BYTES = Math.floor(MAX_REQUEST_IMAGE_BYTES / 20 / 4) * 3
+const MAX_REQUEST_IMAGES = 50
+const IMAGE_OFFLOAD_COUNT_QUANTUM = 10
+/** Visual tokens per retained image, matching pi-ai's 4800-char estimate at 3.5 chars/token. */
+const ESTIMATED_IMAGE_TOKENS = Math.ceil(4800 / 3.5)
+
+/** Aspect-preserving dimensions inside the route's total-pixel budget. */
+function fitImageDimensions(width: number, height: number, maxPixels: number): { width: number; height: number } {
+  if (width <= 0 || height <= 0) return { width: Math.max(1, width), height: Math.max(1, height) }
+  const scale = Math.min(1, Math.sqrt(maxPixels / (width * height)))
+  if (scale === 1) return { width, height }
+  if (width >= height) {
+    let projectedWidth = Math.max(1, Math.floor(width * scale))
+    let projectedHeight = Math.max(1, Math.round(projectedWidth * height / width))
+    while (projectedWidth * projectedHeight > maxPixels && projectedWidth > 1) {
+      projectedWidth -= 1
+      projectedHeight = Math.max(1, Math.round(projectedWidth * height / width))
+    }
+    return { width: projectedWidth, height: projectedHeight }
+  }
+  let projectedHeight = Math.max(1, Math.floor(height * scale))
+  let projectedWidth = Math.max(1, Math.round(projectedHeight * width / height))
+  while (projectedWidth * projectedHeight > maxPixels && projectedHeight > 1) {
+    projectedHeight -= 1
+    projectedWidth = Math.max(1, Math.round(projectedHeight * width / height))
+  }
+  return { width: projectedWidth, height: projectedHeight }
+}
+
+/** The resize and byte target one request image is encoded against. */
+function imageRequestTargetFor(ref: { readonly width?: number; readonly height?: number }): { readonly width: number; readonly height: number; readonly maxImageBytes: number; readonly imageTargetBytes: number } {
+  const fitted = fitImageDimensions(ref.width ?? 1, ref.height ?? 1, REQUEST_IMAGE_MAX_PIXELS)
+  return { width: fitted.width, height: fitted.height, maxImageBytes: REQUEST_IMAGE_MAX_BYTES, imageTargetBytes: REQUEST_IMAGE_MAX_BYTES }
+}
+
+/** Read one image through the store's resizing path when it exposes one. */
+async function readRequestImage(
+  store: AttachmentsLike,
+  ref: ImageAttachmentLike,
+  signal?: AbortSignal,
+): Promise<RequestImageLike> {
+  const target = imageRequestTargetFor(ref)
+  if (store.readImageRequest !== undefined) {
+    const version = await store.readImageRequest(ref, target, signal)
+    return version
+  }
+  const read = await store.readImage(ref, signal)
+  return { data: read.data, mediaType: ref.mediaType, bytes: read.data.byteLength, width: ref.width ?? 1, height: ref.height ?? 1 }
+}
+
 /**
  * Every durable image reference in one request, keyed by attachment id.
  *
@@ -136,6 +198,8 @@ function imageRefsOf(
   const visit = (blocks: readonly ContentBlock[]): void => {
     for (const block of blocks) {
       if (block.type === 'image') {
+        // An offloaded occurrence travels as placeholder text, so its bytes are never read.
+        if (block.offloaded === true) continue
         const attachment = block.attachment as { readonly attachmentId: string; readonly mediaType: string }
         refs.set(String(attachment.attachmentId), attachment)
         continue
@@ -523,12 +587,44 @@ export interface OmpAdapterOptions<Model, Options extends TransportOptions, Row 
   attachments?: () => AttachmentsLike | undefined
 }
 
+/** Durable image reference facts the attachment store reads. */
+export interface ImageAttachmentLike {
+  readonly attachmentId: string
+  readonly mediaType: string
+  readonly width?: number
+  readonly height?: number
+  readonly bytes?: number
+}
+
+/** Resize and byte limits one request image is encoded against. */
+export interface ImageRequestTargetLike {
+  readonly width: number
+  readonly height: number
+  readonly maxImageBytes: number
+  readonly imageTargetBytes: number
+}
+
+/** One request-encoded image version returned by the attachment store. */
+export interface RequestImageLike {
+  readonly data: Uint8Array
+  readonly mediaType: string
+  readonly bytes: number
+  readonly width: number
+  readonly height: number
+}
+
 /** The slice of the host attachment store an image-bearing request needs. */
 export interface AttachmentsLike {
   readImage(
-    ref: { readonly attachmentId: string; readonly mediaType: string },
+    ref: ImageAttachmentLike,
     signal?: AbortSignal,
   ): Promise<{ readonly data: Uint8Array }>
+  /** Resize/re-encode one image to the route's requested bounds; the host store's optional fast path. */
+  readImageRequest?(
+    ref: ImageAttachmentLike,
+    target: ImageRequestTargetLike,
+    signal?: AbortSignal,
+  ): Promise<RequestImageLike>
 }
 
 /** The adapter configuration for one concrete route. */
@@ -720,11 +816,60 @@ abstract class OmpTransportAdapter<
       })
     }
     const resolved = new Map<string, { data: string; mimeType: string }>()
+    const sizes = new Map<string, number>()
     for (const [id, ref] of refs) {
-      const read = await store.readImage(ref, options.signal)
-      resolved.set(id, { data: Buffer.from(read.data).toString('base64'), mimeType: ref.mediaType })
+      const read = await readRequestImage(store, ref, options.signal)
+      resolved.set(id, { data: Buffer.from(read.data).toString('base64'), mimeType: read.mediaType })
+      sizes.set(id, read.data.byteLength)
+    }
+    const offloadImages = requiredImageOffload(
+      options.messages,
+      {
+        representation: 'base64',
+        maxBytes: MAX_REQUEST_IMAGE_BYTES,
+        maxImages: MAX_REQUEST_IMAGES,
+        countQuantum: IMAGE_OFFLOAD_COUNT_QUANTUM,
+      },
+      block => sizes.get(String(block.attachment.attachmentId)) ?? 0,
+    )
+    if (offloadImages > 0) {
+      throw LlmError.fromFailure({
+        message: `llm-omp-transports: the ${this.config.route.id} request images exceed the route image budget; ${offloadImages} more oldest occurrence(s) must be offloaded.`,
+        code: IMAGE_OFFLOAD_REQUIRED_CODE,
+        offloadImages,
+      })
     }
     return resolved
+  }
+
+  /** Exact-model image pricing: every retained image is charged its visual tokens plus handle text. */
+  override imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined {
+    if (provider !== this.config.route.id) return undefined
+    if (!this.config.route.carries.includes('image')) return undefined
+    const row = this.rows.get(model)
+    if (row === undefined) return undefined
+    if (!modalitiesFor(row, this.config.route.carries).includes('image')) {
+      return { priceImages: images => images.map(({ attachment }) => ({ visualTokens: 0, text: textOnlyImageText(attachment) })) }
+    }
+    return {
+      priceImages: (images: readonly ImageBlock[]): readonly LlmImageRequestPrice[] => images.map(({ attachment, offloaded }) => {
+        if (offloaded === true) return { visualTokens: 0, text: offloadedImageText(attachment) }
+        const target = imageRequestTargetFor(attachment)
+        return { visualTokens: ESTIMATED_IMAGE_TOKENS, text: requestImageHandleText(attachment, target) }
+      }),
+    }
+  }
+
+  /** Maximum dimensions and byte target this route encodes an image against. */
+  override imageRequestTarget(
+    provider: string,
+    model: string,
+    image: ImageBlock['attachment'],
+  ): { readonly width: number; readonly height: number; readonly maxImageBytes: number; readonly imageTargetBytes: number } {
+    if (provider !== this.config.route.id || !this.config.route.carries.includes('image')) {
+      return super.imageRequestTarget(provider, model, image)
+    }
+    return imageRequestTargetFor(image)
   }
 
   /** Build the seam's exact-model metadata from one catalog row. */

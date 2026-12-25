@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: false
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@oh-my-pi/pi-ai@19.7.0': e7769a46651b7156002602b216b2ee05672a881243c978a51f1249bd74165b3f
+
 importers:
 
   .:
@@ -17,7 +20,7 @@ importers:
         version: 4.2.1
       '@oh-my-pi/pi-ai':
         specifier: 19.7.0
-        version: 19.7.0
+        version: 19.7.0(patch_hash=e7769a46651b7156002602b216b2ee05672a881243c978a51f1249bd74165b3f)
       '@oh-my-pi/pi-catalog':
         specifier: 19.7.0
         version: 19.7.0
@@ -68,7 +71,7 @@ importers:
         version: 3.20.1
       '@oh-my-pi/pi-ai':
         specifier: 19.7.0
-        version: 19.7.0
+        version: 19.7.0(patch_hash=e7769a46651b7156002602b216b2ee05672a881243c978a51f1249bd74165b3f)
       '@oh-my-pi/pi-catalog':
         specifier: 19.7.0
         version: 19.7.0
@@ -949,7 +952,7 @@ snapshots:
 
   '@oh-my-pi/omptype@19.7.0': {}
 
-  '@oh-my-pi/pi-ai@19.7.0':
+  '@oh-my-pi/pi-ai@19.7.0(patch_hash=e7769a46651b7156002602b216b2ee05672a881243c978a51f1249bd74165b3f)':
     dependencies:
       '@oh-my-pi/omptype': 19.7.0
       '@oh-my-pi/pi-catalog': 19.7.0

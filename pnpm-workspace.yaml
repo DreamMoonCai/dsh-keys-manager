@@ -12,6 +12,11 @@ nodeLinker: hoisted
 
 allowBuilds:
   esbuild: true
+
+# Cursor history turn ids and selected-image uuids are derived from content so
+# Cursor's prefix cache hits across the client rebuilds every turn.
+patchedDependencies:
+  '@oh-my-pi/pi-ai@19.7.0': patches/@oh-my-pi__pi-ai@19.7.0.patch
 # Required, not machine-local: pnpm's release-age policy rejects the exact
 # @oh-my-pi 19.5.1 pins while they are still fresh, and these are the pins the
 # omp transport is built against. Remove only by bumping to ages that pass.

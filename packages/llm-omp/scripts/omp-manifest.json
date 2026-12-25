@@ -8,7 +8,7 @@
       "entry": "lib/omp/cursor.mjs",
       "metafile": "lib/omp/cursor.metafile.json",
       "moduleCount": 164,
-      "bytes": 1695308,
+      "bytes": 1696428,
       "piUtilsShim": "scripts/omp-shim/pi-utils.ts",
       "shimImports": {
         "pi-utils": [
@@ -394,7 +394,7 @@
     ]
   },
   "sourceHashes": {
-    "@oh-my-pi/pi-ai/src/providers/cursor.ts": "sha256:f78ba997d6045bee57cb0968bf9113ffef47eddf639fff50c47c2b00aab23bba",
+    "@oh-my-pi/pi-ai/src/providers/cursor.ts": "sha256:fdf64020d97bdd15036faa64ca3f281ef7ea9a3ca393b70a81f86e1a1a1bd60a",
     "@oh-my-pi/pi-catalog/src/discovery/cursor-proto.ts": "sha256:1079721f5231dbaf94b944fe6b1342e86ad72eedd8af319ff6a4ee883c73f9ec",
     "@oh-my-pi/pi-catalog/src/wire/cursor.ts": "sha256:1fead4198e3622d8d0b40ea83cb718f2927cf51a05b598ffd048212aa1a7e886",
     "@oh-my-pi/pi-catalog/src/compat/rules/auth/cursor.kdl": "sha256:3f04d7391455bdf63262cf72fc2e7e25326340c73cf82a0cfd98b204f8689077",

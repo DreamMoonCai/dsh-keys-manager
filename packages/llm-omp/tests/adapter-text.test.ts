@@ -375,6 +375,106 @@ describe('OmpCursorAdapter text streaming', () => {
     })
   })
 
+  it('replaces an offloaded image with placeholder text without reading it', async () => {
+    const { transport, calls } = scriptedTransport('cursor-text.jsonl')
+    const adapter = new OmpCursorAdapter({
+      access: async () => 'test-token',
+      transport,
+      attachments: () => ({
+        readImage: async () => {
+          throw new Error('an offloaded image must not be read')
+        },
+      }),
+    })
+
+    await collect(
+      adapter.stream(
+        request({
+          messages: [
+            createUserMessage({
+              content: [
+                { type: 'text', text: 'look' },
+                {
+                  type: 'image',
+                  offloaded: true,
+                  attachment: { attachmentId: 'img-3', mediaType: 'image/png', width: 1, height: 1, bytes: 4 },
+                } as never,
+              ],
+              source: { kind: 'user' },
+            }),
+          ],
+        }),
+      ),
+    )
+
+    const first = calls[0]?.context.messages[0]
+    expect(first?.content.some(block => block.type === 'image')).toBe(false)
+    expect(first?.content.map(block => (block.type === 'text' ? block.text : '')).join('')).toContain('image omitted to fit request image limits')
+  })
+
+  it('resizes an image through the store request path when it exposes one', async () => {
+    const { transport, calls } = scriptedTransport('cursor-text.jsonl')
+    const targets: unknown[] = []
+    const adapter = new OmpCursorAdapter({
+      access: async () => 'test-token',
+      transport,
+      attachments: () => ({
+        readImage: async () => ({ data: new Uint8Array([1, 2, 3]) }),
+        readImageRequest: async (_ref, target) => {
+          targets.push(target)
+          return { data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mediaType: 'image/jpeg', bytes: 4, width: 100, height: 50 }
+        },
+      }),
+    })
+
+    await collect(
+      adapter.stream(
+        request({
+          messages: [
+            createUserMessage({
+              content: [
+                {
+                  type: 'image',
+                  attachment: { attachmentId: 'img-4', mediaType: 'image/png', width: 4096, height: 2048, bytes: 9000000 },
+                } as never,
+              ],
+              source: { kind: 'user' },
+            }),
+          ],
+        }),
+      ),
+    )
+
+    expect(targets).toEqual([{ width: 2896, height: 1448, maxImageBytes: 786432, imageTargetBytes: 786432 }])
+    const image = calls[0]?.context.messages[0]?.content.find(block => block.type === 'image')
+    expect(image).toEqual({ type: 'image', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64'), mimeType: 'image/jpeg' })
+  })
+
+  it('fails with the offload count when retained images exceed the route budget', async () => {
+    const { transport, calls } = scriptedTransport('cursor-text.jsonl')
+    const adapter = new OmpCursorAdapter({
+      access: async () => 'test-token',
+      transport,
+      attachments: () => ({
+        readImage: async () => ({ data: new Uint8Array(900 * 1024) }),
+      }),
+    })
+    const messages = Array.from({ length: 33 }, (_, index) =>
+      createUserMessage({
+        content: [
+          {
+            type: 'image',
+            attachment: { attachmentId: `img-${index}`, mediaType: 'image/png', width: 1, height: 1, bytes: 1 },
+          } as never,
+        ],
+        source: { kind: 'user' },
+      }),
+    )
+
+    await expect(collect(adapter.stream(request({ messages })))).rejects.toMatchObject({ code: 'IMAGE_OFFLOAD_REQUIRED', failure: { offloadImages: 16 } })
+    expect(calls).toHaveLength(0)
+  })
+
   it('declares image only where the transport carries it, so text routes keep the fallback', async () => {
     const { adapter } = adapterFor('cursor-text.jsonl')
     const info = await adapter.resolveModel(CURSOR_ROUTE, 'claude-4.5-sonnet')

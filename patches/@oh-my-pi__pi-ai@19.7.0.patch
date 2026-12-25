@@ -1,0 +1,67 @@
+diff --git a/src/providers/cursor.ts b/src/providers/cursor.ts
+index d3513db..458604b 100644
+--- a/src/providers/cursor.ts
++++ b/src/providers/cursor.ts
+@@ -4776,6 +4776,18 @@ function cursorUserContentKey(content: CursorUserContent): string {
+ 	return hash.digest("hex");
+ }
+ 
++/** Number of history turns (user/developer messages with content) before `historyEnd`. */
++function cursorHistoryTurnCount(messages: readonly Message[], historyEnd: number): number {
++	let count = 0;
++	for (let i = 0; i < historyEnd && i < messages.length; i++) {
++		const msg = messages[i];
++		if (msg.role !== "user" && msg.role !== "developer") continue;
++		if (userContentText(msg.content).trim().length === 0 && !hasImages(msg.content)) continue;
++		count++;
++	}
++	return count;
++}
++
+ type CursorRootPromptAssistantContentPart =
+ 	| { type: "text"; text: string }
+ 	| { type: "reasoning"; text: string; providerOptions: { cursor: { modelName: string } }; signature?: string }
+@@ -5134,7 +5146,7 @@ function buildConversationTurns(history: CursorHistory): Uint8Array[] {
+ 		i++;
+ 		if (userText.length === 0 && !hasImages(msg.content)) continue;
+ 		const messageId = deterministicUuid(`u:${turns.length}:${cursorUserContentKey(msg.content)}`);
+-		const userMessage = createCursorUserMessage(msg.content, userText, messageId);
++		const userMessage = createCursorUserMessage(msg.content, userText, messageId, true);
+ 		const userMessageBlobId = storeCursorBlob(blobStore, toBinary(proto.UserMessageSchema, userMessage));
+ 		const stepBlobIds: Uint8Array[] = [];
+ 		const pushStep = (step: proto.ConversationStep) =>
+@@ -5230,12 +5242,15 @@ export function buildCursorHistoryForTest(
+ 	return { rootPromptMessagesJson, turnUserMessagesJson, turnStepMessagesJson };
+ }
+ 
+-function createCursorUserMessage(content: CursorUserContent, text: string, messageId = crypto.randomUUID()) {
++function createCursorUserMessage(content: CursorUserContent, text: string, messageId = crypto.randomUUID(), stableImageIds = false) {
+ 	const selectedImages = (typeof content === "string" ? [] : content)
+ 		.filter((item): item is ImageContent => item.type === "image")
+-		.map(image =>
++		.map((image, index) =>
+ 			create(proto.SelectedImageSchema, {
+-				uuid: crypto.randomUUID(),
++				// History turns are rebuilt from the client's messages on every request; a random
++				// image uuid changes the UserMessage blob each time, so Cursor's prefix cache misses
++				// the whole conversation and re-prefills it. Derive it from the message and image.
++				uuid: stableImageIds ? deterministicUuid(`img:${messageId}:${index}:${image.mimeType}:${image.data}`) : crypto.randomUUID(),
+ 				mimeType: image.mimeType,
+ 				dataOrBlobId: { case: "data", value: Uint8Array.from(Buffer.from(image.data, "base64")) },
+ 			}),
+@@ -5348,7 +5363,14 @@ async function buildGrpcRequestForWireMode(
+ 				? {
+ 						case: "userMessageAction",
+ 						value: create(proto.UserMessageActionSchema, {
+-							userMessage: createCursorUserMessage(userContent, userText),
++							// Deterministic id, matching the history turn the next request rebuilds from
++							// the same message, so the action does not mint a fresh random id every turn.
++							userMessage: createCursorUserMessage(
++								userContent,
++								userText,
++								deterministicUuid(`u:${cursorHistoryTurnCount(context.messages, historyEndIndex)}:${cursorUserContentKey(userContent)}`),
++								true,
++							),
+ 						}),
+ 					}
+ 				: { case: "resumeAction", value: create(proto.ResumeActionSchema, {}) },
