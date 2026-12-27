@@ -235,7 +235,7 @@ export interface AgentRequestPayload {
   step: number
 }
 
-/** Payload of the `agent/request-error` waterfall. */
+/** Payload of the `agent/request-error` waterfall (legacy, normalized for the request-failure listener). */
 export interface RequestErrorPayload {
   agent: { session: { id: string } }
   turn: number
@@ -246,8 +246,29 @@ export interface RequestErrorPayload {
   signal: AbortSignal
 }
 
-/** Return value of the request-error waterfall. */
-export type RequestErrorAction = { kind: 'retry' } | undefined
+/** One finished model-request attempt, as the `agent/request-finish` waterfall delivers it. */
+export interface RequestFinishPayload {
+  agent: { session: { id: string } }
+  turn: number
+  step: number
+  attemptId?: string
+  config: { provider: string }
+  reason:
+    | { kind: 'error'; failure: LlmFailureLike }
+    | { kind: 'aborted'; failure: LlmFailureLike }
+    | { kind: string; failure?: LlmFailureLike }
+  usage?: unknown
+  startTime?: number
+  endTime?: number
+  retryPolicy?: unknown
+  signal: AbortSignal
+}
+
+/** Return value of the request-finish waterfall. */
+export type RequestFinishAction = { kind: 'retry'; beforeResend?: () => Promise<void> } | undefined
+
+/** Return value of the request-failure listener path. */
+export type RequestErrorAction = RequestFinishAction
 
 /** Selection result for one request. */
 export interface KeySelection {
