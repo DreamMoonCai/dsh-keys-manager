@@ -2,6 +2,15 @@
 
 All notable changes to dsh-keys-manager are documented here. Assembled from `.changes/unreleased/` fragments by the release-prep workflow.
 
+## [0.6.0] - 2026-12-27
+
+### Changed
+
+- Build-time @oh-my-pi/pi-ai, pi-catalog, and pi-utils pins move from 19.6.0 to 19.7.0 on the root package and packages/llm-omp, with matching pnpm-workspace.yaml minimumReleaseAgeExclude rows retargeted to the exact 19.7.0 cohort. pnpm lock re-resolves that cohort to 19.7.0. Generated catalogs and extra-capabilities follow the new pin; transport row counts are unchanged (Antigravity CLI 9, Devin 1, GitLab Duo 16, GitLab Duo agent 1, factory-droid seed 84), while the extra-capabilities index gains newly listed image models and revised reasoning-effort maps from the pin. The Antigravity CLI rows gain an `identity.family`, and the GitLab Duo rows gain `supportsAdditionalTools: false` with `streamMarkupHealingPattern` reordered. The factory-droid USER_AGENT literal follows the pin (omp/19.7.0). The regenerated Z.AI Coding Plan OAuth policy gains the pin's `connectedName` display label; its after-exchange hook stays `zai-mint-key`. No shim changes beyond the USER_AGENT literal were needed.
+- 构建期 @oh-my-pi/pi-ai、pi-catalog、pi-utils pin 在根目录与 packages/llm-omp 从 19.6.0 升到 19.7.0，并同步 pnpm-workspace.yaml 的 minimumReleaseAgeExclude 到精确的 19.7.0 这一组。pnpm lock 将该组重新解析到 19.7.0。生成的目录与 extra-capabilities 跟随新 pin；传输层目录行数不变（Antigravity CLI 9，Devin 1，GitLab Duo 16，GitLab Duo agent 1，factory-droid 仍为 84），extra-capabilities 索引则新增 pin 列出的图像模型并更新部分推理档位映射。Antigravity CLI 行新增 `identity.family`，GitLab Duo 行新增 `supportsAdditionalTools: false`，且 `streamMarkupHealingPattern` 顺序调整。factory-droid 的 USER_AGENT 字面量跟随 pin（omp/19.7.0）。重新生成的 Z.AI Coding Plan OAuth policy 新增 pin 的 `connectedName` 显示名；其 after-exchange hook 仍为 `zai-mint-key`。除 USER_AGENT 字面量外无需修改 shim。
+- Support DSH 0.4.0-rc.1: peers and lockfile move to @deepseek-ai/* 0.4.0-rc.1, cordis 4.3.0, and schemastery 3.21.0, and the request-recovery waterfall listens on `agent/request-finish`, normalizing failed or aborted attempts while delegating other finishes untouched.
+- 支持 DSH 0.4.0-rc.1：peer 与锁文件迁移到 @deepseek-ai/* 0.4.0-rc.1、cordis 4.3.0 与 schemastery 3.21.0，请求恢复 waterfall 监听 `agent/request-finish`，对失败或中止的尝试做归一化处理，其余结束状态原样透传。
+
 ## [0.5.2] - 2026-12-16
 
 ### Changed
