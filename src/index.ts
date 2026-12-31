@@ -76,6 +76,8 @@ import type {
   RequestErrorAction,
   AgentRequestPayload,
   RequestErrorPayload,
+  RequestFinishAction,
+  RequestFinishPayload,
   SettingsDescriptorLike,
   SettingsLike,
   SettingsPathOp,
@@ -8934,7 +8936,7 @@ export class KeysManagerService {
       // fallbackToKeys touch never runs when its deleteRecord throws, and
       // this touch is what schedules the debounced write regardless.
       this.store.touch()
-      // Round-5 finding C1: publish the demotion so the request-error handler
+      // Round-5 finding C1: publish the demotion so the request-failure handler
       // can wait for the projection to actually be gone before its retry
       // re-enters the stream (otherwise pi-ai serves the stored grant again).
       // R7-MF: carry THIS row's identity through the queued demotion. The
@@ -8950,7 +8952,7 @@ export class KeysManagerService {
 
   /**
    * Queue one projection demotion for a failed account and publish its
-   * promise so the request-error handler can wait for the projection to be
+   * promise so the request-failure handler can wait for the projection to be
    * gone (round-5 finding C1). `keyId` is the failing row (R7-MF), so the
    * queued body deletes only a projection that still belongs to it. R14-M1:
    * both the cooldown-extension branch and the dedupe branch start the
@@ -9443,7 +9445,7 @@ export class KeysManagerService {
     }
     if (typeof failure === 'object' && failure !== null) {
       // The agent loop forwards this exact failure object to
-      // agent/request-error; it is a request-scoped identity.
+      // agent/request-finish; it is a request-scoped identity.
       this.linkedAttempts.set(failure, entry)
       return
     }
@@ -9500,6 +9502,28 @@ export class KeysManagerService {
         this.store.touch()
       }
     }
+  }
+
+  /**
+   * Waterfall listener for `agent/request-finish`: only failed or aborted
+   * attempts carry a failure to recover; every other finish passes through.
+   */
+  async requestFinishListener(
+    payload: RequestFinishPayload,
+    next: () => Promise<RequestFinishAction>,
+  ): Promise<RequestFinishAction> {
+    const reason = payload.reason
+    const failure = reason?.kind === 'error' || reason?.kind === 'aborted' ? reason.failure : undefined
+    if (failure === undefined) return next()
+    return this.requestErrorListener({
+      agent: payload.agent,
+      turn: payload.turn,
+      step: payload.step,
+      provider: typeof payload.config?.provider === 'string' ? payload.config.provider : '',
+      failure,
+      retryPolicy: payload.retryPolicy,
+      signal: payload.signal,
+    }, next)
   }
 
   /** Waterfall listener: bounded retry, then key switch and cool-down. */
@@ -9705,7 +9729,7 @@ export function apply(ctx: HostContext): void {
     service.noteRequestStep(payload as AgentRequestPayload, provider)
     return config
   }, { prepend: true })
-  on('agent/request-error', (payload: unknown, next: () => Promise<RequestErrorAction>) => service.requestErrorListener(payload as RequestErrorPayload, next), { prepend: true })
+  on('agent/request-finish', (payload: unknown, next: () => Promise<RequestFinishAction>) => service.requestFinishListener(payload as RequestFinishPayload, next), { prepend: true })
 
   ;(ctx.provide as unknown as (name: string, value: unknown) => () => void)(SERVICE, service)
   ctx.effect(() => ctx.typert.register({

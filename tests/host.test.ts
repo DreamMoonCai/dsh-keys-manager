@@ -3977,7 +3977,7 @@ test('a short-circuiting routing listener still leaves the request step recorded
 test('a failover recovery returns the failing step identity to the retry stream (I-000041)', async () => {
   // The recovery identity must survive the request boundary: the step is
   // recorded by the `agent/request` waterfall, the failing attempt reports
-  // through `agent/request-error`, and the retry's `llm/stream` — not a direct
+  // through `agent/request-finish`, and the retry's `llm/stream` — not a direct
   // `selectKey` call — must consume that step's pin and land on the alternate.
   // An unrelated step running in between must neither consume nor inherit it.
   const h = await pluginHarness()
@@ -4006,10 +4006,10 @@ test('a failover recovery returns the failing step identity to the retry stream 
       seen.push((await h.credentials.raw.resolve(provider.brokerRef))?.value)
       yield { type: 'finish', reason: { kind: 'error', failure } }
     }) as AsyncIterable<unknown>)
-    const fail = (at = step): unknown => h.emit('agent/request-error', {
-      provider: 'zai-coding-cn',
+    const fail = (at = step): unknown => h.emit('agent/request-finish', {
+      config: { provider: 'zai-coding-cn' },
       ...at,
-      failure,
+      reason: { kind: 'error', failure },
       signal: { aborted: false },
       agent: { session: { id: 'session-recovery' } },
     }, async () => undefined)
@@ -4084,11 +4084,11 @@ test('a purpose-scoped stream leaves the agent step pin untouched', async () => 
     // A failing step pins the first key for its retry.
     await request()
     await stream([{ type: 'finish', reason: { kind: 'error', failure } }])
-    assert.deepEqual(await h.emit('agent/request-error', {
-      provider: 'zai-coding-cn',
+    assert.deepEqual(await h.emit('agent/request-finish', {
+      config: { provider: 'zai-coding-cn' },
       turn: 1,
       step: 1,
-      failure,
+      reason: { kind: 'error', failure },
       signal: { aborted: false },
       agent: { session: { id: 'session-bypass' } },
     }, async () => undefined), { kind: 'retry' })
@@ -4133,11 +4133,11 @@ test('unmanaged provider requests do not create step records', async () => {
     // Its request errors are delegated untouched: no retry is requested and
     // no pin is recorded.
     const next = vi.fn(async () => undefined)
-    const action = await h.emit('agent/request-error', {
-      provider: 'openai-codex',
+    const action = await h.emit('agent/request-finish', {
+      config: { provider: 'openai-codex' },
       turn: 1,
       step: 1,
-      failure: { code: 'RATE_LIMIT', message: 'busy' },
+      reason: { kind: 'error', failure: { code: 'RATE_LIMIT', message: 'busy' } },
       signal: { aborted: false },
       agent: { session: { id: 'session-unmanaged' } },
     }, next)
@@ -4225,11 +4225,11 @@ test('a retry waterfall consumes exactly its own pin and lands the switched key'
       seen.push((await h.credentials.raw.resolve(provider.brokerRef))?.value)
       yield* chunks
     }) as AsyncIterable<unknown>)
-    const reportFailure = (): unknown => h.emit('agent/request-error', {
-      provider: 'zai-coding-cn',
+    const reportFailure = (): unknown => h.emit('agent/request-finish', {
+      config: { provider: 'zai-coding-cn' },
       turn: 1,
       step: 1,
-      failure,
+      reason: { kind: 'error', failure },
       signal: { aborted: false },
       agent: { session: { id: 'session-fallback' } },
     }, async () => undefined)
@@ -9437,7 +9437,7 @@ test('an oauth-coded stream failure fails over to a key within the same request 
     const failure = { code: 'oauth', message: 'OAuth refresh failed for anthropic' }
     // The public stream path attributes the failure, cools the account, and
     // starts the demotion; the agent loop then forwards this exact failure
-    // object to agent/request-error.
+    // object to agent/request-finish.
     await consume(streamFailure(h, 'anthropic', 'session-c1', failure))
     const row = h.store.provider('anthropic')!.keys.find(key => key.id === rowId)!
     assert.ok(row.cooldownUntil > Date.now(), 'the owning account row must be cooled')
@@ -19921,6 +19921,68 @@ test('an expired transport grant is natively managed on 401, with one read and n
     assert.equal(modifyCalls, 0)
     assert.equal(touch.mock.calls.length, 0)
     touch.mockRestore()
+  } finally {
+    await h.close()
+  }
+})
+
+
+test('a non-failure request finish delegates to the next listener untouched', async () => {
+  const h = await pluginHarness()
+  try {
+    await h.service.adoptProvider('zai-coding-cn')
+    const record = h.service.store.provider('zai-coding-cn')!
+    for (const reason of [{ kind: 'stop' }, { kind: 'aborted' }]) {
+      const terminal = vi.fn(async () => ({ kind: 'custom' as const }))
+      const action = await h.emit('agent/request-finish', {
+        config: { provider: 'zai-coding-cn' },
+        turn: 1,
+        step: 1,
+        reason,
+        signal: { aborted: reason.kind === 'aborted' },
+        agent: { session: { id: 'session-finish-stop' } },
+      }, terminal)
+      assert.deepEqual(action, { kind: 'custom' })
+      assert.equal(terminal.mock.calls.length, 1)
+    }
+    assert.equal(record.keys[0].cooldownUntil, 0)
+    assert.equal(((h.service as any).retryBindings as Map<string, unknown>).size, 0)
+  } finally {
+    await h.close()
+  }
+})
+
+test('an aborted request finish carrying a failure runs key recovery', async () => {
+  const h = await pluginHarness()
+  try {
+    const service = h.service
+    await service.adoptProvider('zai-coding-cn')
+    await service.addKey('zai-coding-cn', 'second', 'sk-second')
+    await service.setSettings({ stickySession: false, retryCount: 1 })
+    const provider = service.store.provider('zai-coding-cn')!
+    provider.cursor = 0
+    const failure = { code: 'RATE_LIMIT', message: 'busy' }
+    await h.emit('agent/request', { agent: { session: { id: 'session-finish-abort' } }, turn: 1, step: 1 }, () => ({ provider: 'zai-coding-cn' }))
+    await consume(h.emit('llm/stream', {
+      provider: 'zai-coding-cn',
+      model: 'model',
+      sessionId: 'session-finish-abort',
+      messages: [],
+    }, async function* () {
+      await h.credentials.raw.resolve(provider.brokerRef)
+      yield { type: 'finish', reason: { kind: 'error', failure } }
+    }) as AsyncIterable<unknown>)
+    const next = vi.fn(async () => undefined)
+    const action = await h.emit('agent/request-finish', {
+      config: { provider: 'zai-coding-cn' },
+      turn: 1,
+      step: 1,
+      reason: { kind: 'aborted', failure },
+      signal: { aborted: false },
+      agent: { session: { id: 'session-finish-abort' } },
+    }, next)
+    assert.deepEqual(action, { kind: 'retry' })
+    assert.equal(next.mock.calls.length, 0)
   } finally {
     await h.close()
   }
